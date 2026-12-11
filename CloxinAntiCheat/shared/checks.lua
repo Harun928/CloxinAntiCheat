@@ -50,3 +50,22 @@ function CloxinChecks.matchesSuspiciousResource(name, patterns)
     end
     return false, nil
 end
+
+
+-- Returns a shallow copy of config with the named preset applied.
+-- Second return value is true when the preset existed and was applied.
+function CloxinChecks.applyProfile(config, profileName, presets)
+    local out = {}
+    for k, v in pairs(config or {}) do
+        out[k] = v
+    end
+    local all = presets or CloxinPresets
+    local preset = all and profileName and all[profileName]
+    if type(preset) ~= "table" then
+        return out, false
+    end
+    for k, v in pairs(preset) do
+        out[k] = v
+    end
+    return out, true
+end

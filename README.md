@@ -73,6 +73,23 @@ local score = exports.CloxinAntiCheat:GetViolationScore(playerId)
 local near = exports.CloxinAntiCheat:IsWithinDistanceOfPed(playerId, coords, 3.0)
 ```
 
+### Tuning presets (`profile` in config)
+
+Set `CloxinConfig.profile` to pick a starting point, then override any
+single value below it in `shared/config.lua`:
+
+| Preset | Sample | Heal/s | Foot cap | Vehicle cap | Teleport | Kick | Ban |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `relaxed` | 3000 ms | 100 | 35 m/s | 120 m/s | 600 m/s | 50 | 999 |
+| `standard` | 2000 ms | 50 | 25 m/s | 95 m/s | 400 m/s | 30 | 60 |
+| `strict` | 1000 ms | 25 | 18 m/s | 75 m/s | 250 m/s | 20 | 40 |
+
+Presets are applied at resource start over the config values and never
+change `enableAutoBan`. An unknown profile name logs a warning and keeps
+the raw config values. Start `relaxed` on a busy framework-heavy server,
+`standard` as the default, and treat `strict` as staging-only until you
+have watched its FLAG lines for a while.
+
 ## Tuning / false positives (read this)
 
 - Framework teleports, revive/heal items, admin teleports and modded

@@ -1,3 +1,4 @@
+dofile("CloxinAntiCheat/shared/presets.lua")
 dofile("CloxinAntiCheat/shared/checks.lua")
 
 local function assertTrue(cond, msg)
@@ -36,5 +37,16 @@ local miss = CloxinChecks.matchesSuspiciousResource("admin-menu", { "cheat", "ai
 assertTrue(not miss, "benign resource not matched")
 local dotted = CloxinChecks.matchesSuspiciousResource("xcheat.y", { "cheat" })
 assertTrue(dotted, "plain substring match ignores pattern magic")
+
+local baseCfg = { sampleIntervalMs = 2000, kickThreshold = 30, enableAutoBan = false }
+local relaxed, appliedRelaxed = CloxinChecks.applyProfile(baseCfg, "relaxed")
+assertTrue(appliedRelaxed, "relaxed preset applied")
+assertEq(relaxed.sampleIntervalMs, 3000, "relaxed overrides sample interval")
+assertEq(relaxed.kickThreshold, 50, "relaxed overrides kick threshold")
+assertEq(relaxed.enableAutoBan, false, "preset never touches enableAutoBan")
+assertEq(baseCfg.sampleIntervalMs, 2000, "applyProfile does not mutate the input config")
+local unknownCfg, appliedUnknown = CloxinChecks.applyProfile(baseCfg, "does-not-exist")
+assertTrue(not appliedUnknown, "unknown preset reported as not applied")
+assertEq(unknownCfg.sampleIntervalMs, 2000, "unknown preset keeps config values")
 
 print("ALL_LUA_TESTS_OK")

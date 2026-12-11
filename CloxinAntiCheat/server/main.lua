@@ -291,9 +291,14 @@ CreateThread(function()
     end
 end)
 
+local appliedConfig, profileApplied = CloxinChecks.applyProfile(CloxinConfig, CloxinConfig.profile)
+CloxinConfig = appliedConfig
+if not profileApplied then
+    print(("[CloxinAntiCheat] WARN unknown profile %q, using config values as-is"):format(tostring(CloxinConfig.profile)))
+end
 loadBans()
 for _, name in ipairs(CloxinConfig.bannedWeapons or {}) do
     bannedWeaponSet[joaat(name)] = true
 end
-print(("[CloxinAntiCheat] loaded: bans=%d banned_weapons=%d kick=%d ban=%d auto_ban=%s"):format(
-    #bans, #CloxinConfig.bannedWeapons, CloxinConfig.kickThreshold, CloxinConfig.banThreshold, tostring(CloxinConfig.enableAutoBan)))
+print(("[CloxinAntiCheat] loaded: bans=%d banned_weapons=%d kick=%d ban=%d auto_ban=%s profile=%s"):format(
+    #bans, #CloxinConfig.bannedWeapons, CloxinConfig.kickThreshold, CloxinConfig.banThreshold, tostring(CloxinConfig.enableAutoBan), tostring(CloxinConfig.profile)))
