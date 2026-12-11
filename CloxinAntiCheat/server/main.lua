@@ -9,6 +9,7 @@ local bans = {}
 local bannedWeaponSet = {}
 local blockedExplosionSet = {}
 local blacklistedPedSet = {}
+local perWeaponDamageCaps = {}
 local entityCreateLog = {}
 local lastReportAt = {}
 local lastScreenshotAt = {}
@@ -362,9 +363,9 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
         reason = "damage with banned weapon " .. tostring(data.weaponType)
         vtype = "banned_weapon"
     else
-        local cap = CloxinConfig.maxWeaponDamage or 0
         local dmg = tonumber(data.weaponDamage)
-        if cap > 0 and dmg and dmg > cap then
+        local over, cap = CloxinChecks.weaponDamageExceeded(data.weaponType, dmg, CloxinConfig.maxWeaponDamage or 0, perWeaponDamageCaps)
+        if over then
             reason = ("weaponDamage %.1f over limit %.1f"):format(dmg, cap)
         end
     end
@@ -388,6 +389,19 @@ AddEventHandler("giveWeaponEvent", function(sender, data)
     local playerId = tonumber(sender)
     if playerId and playerId ~= 0 then
         addScore(playerId, "give_weapon", "client attempted to give weapon " .. tostring(data and data.weaponType))
+    end
+end)
+
+-- onResourceStarting is cancelable: block configured resource-name patterns
+-- from starting at all (resource-level policy, no player is scored).
+AddEventHandler("onResourceStarting", function(resourceName)
+    if type(resourceName) ~= "string" then
+        return
+    end
+    local hit, pat = CloxinChecks.matchesSuspiciousResource(resourceName, CloxinConfig.blockedResourceStartPatterns or {})
+    if hit then
+        CancelEvent()
+        print(("[CloxinAntiCheat] BLOCKED resource start %s pattern=%s"):format(resourceName, tostring(pat)))
     end
 end)
 
@@ -519,6 +533,9 @@ for _, exType in ipairs(CloxinConfig.blockedExplosionTypes or {}) do
 end
 for _, name in ipairs(CloxinConfig.blacklistedPedModels or {}) do
     blacklistedPedSet[joaat(name)] = true
+end
+for name, cap in pairs(CloxinConfig.maxWeaponDamageByWeapon or {}) do
+    perWeaponDamageCaps[joaat(name)] = tonumber(cap)
 end
 print(("[CloxinAntiCheat] loaded: bans=%d banned_weapons=%d kick=%d ban=%d auto_ban=%s profile=%s blocked_explosions=%d blacklisted_peds=%d"):format(
     #bans, #CloxinConfig.bannedWeapons, CloxinConfig.kickThreshold, CloxinConfig.banThreshold, tostring(CloxinConfig.enableAutoBan), tostring(CloxinConfig.profile), #(CloxinConfig.blockedExplosionTypes or {}), #(CloxinConfig.blacklistedPedModels or {})))

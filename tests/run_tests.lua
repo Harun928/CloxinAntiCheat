@@ -49,4 +49,11 @@ local unknownCfg, appliedUnknown = CloxinChecks.applyProfile(baseCfg, "does-not-
 assertTrue(not appliedUnknown, "unknown preset reported as not applied")
 assertEq(unknownCfg.sampleIntervalMs, 2000, "unknown preset keeps config values")
 
+assertTrue(not CloxinChecks.weaponDamageExceeded(888, 10, 0, nil), "no cap means never exceeded")
+local overCap, capUsed = CloxinChecks.weaponDamageExceeded(888, 50, 0, { [888] = 40.0 })
+assertTrue(overCap and capUsed == 40.0, "per-weapon cap exceeded")
+local overGlobal = CloxinChecks.weaponDamageExceeded(888, 50, 30, {})
+assertTrue(overGlobal, "global cap exceeded")
+assertTrue(not CloxinChecks.weaponDamageExceeded(888, nil, 30, {}), "missing damage never exceeds")
+
 print("ALL_LUA_TESTS_OK")

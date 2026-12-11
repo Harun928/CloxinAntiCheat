@@ -69,3 +69,18 @@ function CloxinChecks.applyProfile(config, profileName, presets)
     end
     return out, true
 end
+
+
+function CloxinChecks.weaponDamageExceeded(weaponType, damage, globalCap, perWeaponCaps)
+    if type(damage) ~= "number" then
+        return false, nil
+    end
+    local cap = perWeaponCaps and perWeaponCaps[weaponType]
+    if cap == nil then
+        cap = globalCap
+    end
+    if not cap or cap <= 0 then
+        return false, nil
+    end
+    return damage > cap, cap
+end

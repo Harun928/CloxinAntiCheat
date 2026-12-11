@@ -21,7 +21,7 @@ function GetCurrentResourceName() return "CloxinAntiCheat" end
 function LoadResourceFile(res, file) return "{}" end
 function SaveResourceFile(res, file, data, len) savedFiles[file] = data; return true end
 json = { encode = function(v) return "{}" end, decode = function(s) return {} end }
-function joaat(name) return 777 end
+function joaat(name) if name == "WEAPON_TEST" or name == "PED_TEST" then return 777 end return 888 end
 function GetPlayers() return { "1" } end
 function GetPlayerPed(id) return 42 end
 function GetPlayerName(id) return "Tester" end
@@ -66,6 +66,8 @@ dofile("CloxinAntiCheat/shared/config.lua")
 CloxinConfig.bannedWeapons = { "WEAPON_TEST" }
 CloxinConfig.blockedExplosionTypes = { 5 }
 CloxinConfig.blacklistedPedModels = { "PED_TEST" }
+CloxinConfig.maxWeaponDamageByWeapon = { WEAPON_CAP_TEST = 40.0 }
+CloxinConfig.blockedResourceStartPatterns = { "evil" }
 dofile("CloxinAntiCheat/shared/checks.lua")
 dofile("CloxinAntiCheat/server/secrets.lua")
 dofile("CloxinAntiCheat/server/main.lua")
@@ -189,5 +191,15 @@ advance(2000)
 assertTrue(exportFns.MarkTrustedTeleport(1), "trusted teleport export runs")
 scan()
 assertEq(score(), 125, "trusted teleport does not score on the next sample")
+
+local cancelsBeforeCap = cancelCalls
+handlers["weaponDamageEvent"](1, { weaponType = 888, weaponDamage = 50 })
+assertEq(score(), 135, "per-weapon damage cap exceeded adds 10")
+assertTrue(cancelCalls > cancelsBeforeCap, "over-cap damage event is canceled")
+
+local cancelsBeforeBlock = cancelCalls
+handlers["onResourceStarting"]("evil-menu")
+assertTrue(cancelCalls > cancelsBeforeBlock, "blocked resource start is canceled")
+assertEq(score(), 135, "resource start block does not score a player")
 
 print("MOCK_FIVEM_TESTS_OK")

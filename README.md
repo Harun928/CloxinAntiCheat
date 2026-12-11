@@ -27,6 +27,7 @@ you drop into `resources/`, tune, and let score violations server-side.
 
    ```cfg
    ensure CloxinAntiCheat
+   set sv_entityLockdown relaxed   # recommended: clients may not spawn entities freely; only if your scripts spawn server-side
    add_ace group.admin cloxinanticheat.admin allow
    add_principal identifier.license:YOUR_LICENSE_HERE group.admin
    ```
@@ -53,7 +54,7 @@ on the server and scored:
 | `explosion_abuse` | blocked explosion type or damageScale over the limit (event canceled) | 10 |
 | `blacklisted_ped` | ped model in `blacklistedPedModels` | 10 |
 | `banned_weapon` (damage) | damage dealt with a banned weapon (`weaponDamageEvent` canceled) | 15 |
-| `damage_anomaly` | `weaponDamage` over `maxWeaponDamage` (opt-in cap, event canceled) | 10 |
+| `damage_anomaly` | `weaponDamage` over the global or per-weapon cap (`maxWeaponDamageByWeapon`, event canceled) | 10 |
 | `give_weapon` | client-originated `giveWeaponEvent` while `blockClientGiveWeapon` is on (canceled) | 10 |
 
 Scoring, not instant punishment: the same violation type scores at most

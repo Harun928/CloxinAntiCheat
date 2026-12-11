@@ -31,6 +31,10 @@ CloxinConfig = {
     -- weaponDamageEvent damage cap (0 = disabled). Values are
     -- weapon-specific in GTA, so only enable with a tested threshold.
     maxWeaponDamage = 0,
+    -- Per-weapon caps override the global cap, e.g. { WEAPON_RPG = 100.0 }:
+    maxWeaponDamageByWeapon = {},
+    -- Resource-name substrings whose start is canceled (onResourceStarting):
+    blockedResourceStartPatterns = {},
     -- Cancel client-originated giveWeaponEvent attempts (opt-in).
     blockClientGiveWeapon = false,
     -- Optional screenshot evidence via screenshot-basic (server export)
