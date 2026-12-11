@@ -32,6 +32,7 @@ function GetPedArmour(ped) return mockArmour end
 function GetSelectedPedWeapon(ped) return mockWeapon end
 function GetEntityModel(ped) return mockPedModel end
 function GetVehiclePedIsIn(ped, last) return mockVehicle end
+function GetResourceState(name) return "started" end
 function IsPlayerAceAllowed(src, ace) return true end
 function DropPlayer(id, reason) dropCalls[#dropCalls + 1] = { id = id, reason = reason } end
 local webhookCalls = {}
@@ -42,7 +43,15 @@ function Wait(ms) end
 function RegisterServerEvent(name) end
 function AddEventHandler(name, fn) handlers[name] = fn end
 function RegisterCommand(name, fn, restricted) commands[name] = fn end
-function exports(name, fn) exportFns[name] = fn end
+local screenshotCalls = 0
+local screenshotExport = setmetatable({}, { __call = function(_, name, fn) exportFns[name] = fn end })
+screenshotExport["screenshot-basic"] = {
+    requestClientScreenshot = function(self, player, options, cb)
+        screenshotCalls = screenshotCalls + 1
+        cb(false, "cache/cloxin-test.jpg")
+    end,
+}
+exports = screenshotExport
 local cancelCalls = 0
 function CancelEvent(msg) cancelCalls = cancelCalls + 1; deferralDone = msg end
 
@@ -166,5 +175,19 @@ assertTrue(cancelCalls > cancelsBeforeDamage, "banned weapon damage event is can
 CloxinConfig.blockClientGiveWeapon = true
 handlers["giveWeaponEvent"](1, { pedId = 42, weaponType = 123, ammo = 10 })
 assertEq(score(), 110, "client give-weapon attempt adds 10")
+
+mockPedModel = 111
+CloxinConfig.enableScreenshotEvidence = true
+advance(20000)
+handlers["weaponDamageEvent"](1, { weaponType = 777, weaponDamage = 50 })
+assertEq(score(), 125, "banned weapon damage after cooldown adds 15")
+assertEq(screenshotCalls, 1, "screenshot evidence requested at kick threshold")
+
+CloxinConfig.scoreDecayPerMinute = 0
+mockCoords.x = mockCoords.x + 1000
+advance(2000)
+assertTrue(exportFns.MarkTrustedTeleport(1), "trusted teleport export runs")
+scan()
+assertEq(score(), 125, "trusted teleport does not score on the next sample")
 
 print("MOCK_FIVEM_TESTS_OK")

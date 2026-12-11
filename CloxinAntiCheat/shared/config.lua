@@ -33,6 +33,10 @@ CloxinConfig = {
     maxWeaponDamage = 0,
     -- Cancel client-originated giveWeaponEvent attempts (opt-in).
     blockClientGiveWeapon = false,
+    -- Optional screenshot evidence via screenshot-basic (server export)
+    -- when a violation reaches the kick threshold. Per-player cooldown applies.
+    enableScreenshotEvidence = false,
+    screenshotCooldownMs = 60000,
 
     -- Bounds for the client resource-report surface:
     maxReportedResources = 256,

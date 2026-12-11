@@ -76,6 +76,9 @@ and are enforced at `playerConnecting` by identifier (license etc.).
 ```lua
 local score = exports.CloxinAntiCheat:GetViolationScore(playerId)
 
+-- after your own legitimate teleport of a player:
+exports.CloxinAntiCheat:MarkTrustedTeleport(playerId)
+
 local near = exports.CloxinAntiCheat:IsWithinDistanceOfPed(playerId, coords, 3.0)
 ```
 
@@ -136,8 +139,11 @@ have watched its FLAG lines for a while.
 - The client resource reporter is bypassable by a tampered client by
   design; it is one scoring signal (15 points), never a sole ban reason.
 - Verified here by syntax checks, pure-logic unit tests and a mock-FiveM harness; not yet run against a live FXServer, so test on staging first and watch console FLAG lines while tuning.
-- No screenshot or Discord-webhook evidence yet ? console FLAG lines are
-  the audit trail (roadmap candidates).
+- Screenshot evidence is optional and off by default: enable
+  `enableScreenshotEvidence`, ensure `screenshot-basic` is started before
+  CloxinAntiCheat, and screenshots triggered at/above the kick threshold
+  are saved through its server export (path logged in console). Console
+  FLAG lines are always written regardless.
 
 ## Development
 

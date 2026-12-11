@@ -11,6 +11,7 @@ local blockedExplosionSet = {}
 local blacklistedPedSet = {}
 local entityCreateLog = {}
 local lastReportAt = {}
+local lastScreenshotAt = {}
 
 local function saveBans()
     local ok, err = pcall(function()
@@ -111,6 +112,37 @@ banPlayer = function(targetId, reason, bannedBy)
     return true
 end
 
+local function requestEvidenceScreenshot(playerId, violationType, total)
+    local cfg = CloxinConfig
+    if not cfg.enableScreenshotEvidence then
+        return
+    end
+    if type(GetResourceState) ~= "function" or GetResourceState("screenshot-basic") ~= "started" then
+        return
+    end
+    local now = GetGameTimer()
+    local cooldown = cfg.screenshotCooldownMs or 60000
+    if lastScreenshotAt[playerId] and (now - lastScreenshotAt[playerId]) < cooldown then
+        return
+    end
+    lastScreenshotAt[playerId] = now
+    local fileName = ("cache/cloxin-%s-%s.jpg"):format(tostring(playerId), tostring(os.time()))
+    local ok, err = pcall(function()
+        exports["screenshot-basic"]:requestClientScreenshot(playerId, { fileName = fileName }, function(sErr, data)
+            if sErr then
+                print(("[CloxinAntiCheat] WARN screenshot failed player=%s err=%s"):format(tostring(playerId), tostring(sErr)))
+            elseif type(data) == "string" and #data > 200 then
+                print(("[CloxinAntiCheat] screenshot evidence player=%s type=%s score=%d saved=%s bytes=%d"):format(tostring(playerId), violationType, total, fileName, #data))
+            else
+                print(("[CloxinAntiCheat] screenshot evidence player=%s type=%s score=%d data=%s"):format(tostring(playerId), violationType, total, tostring(data)))
+            end
+        end)
+    end)
+    if not ok then
+        print(("[CloxinAntiCheat] WARN screenshot export error player=%s err=%s"):format(tostring(playerId), tostring(err)))
+    end
+end
+
 local function addScore(playerId, violationType, details)
     if isExempt(playerId) then
         return false
@@ -127,6 +159,9 @@ local function addScore(playerId, violationType, details)
     print(("[CloxinAntiCheat] FLAG player=%s (%s) type=%s +%d score=%d %s"):format(
         tostring(playerId), tostring(GetPlayerName(playerId)), violationType, points, scores[playerId], tostring(details or "")))
     sendWebhook(playerId, violationType, points, details, scores[playerId])
+    if scores[playerId] >= cfg.kickThreshold then
+        requestEvidenceScreenshot(playerId, violationType, scores[playerId])
+    end
     if scores[playerId] >= cfg.banThreshold and cfg.enableAutoBan then
         banPlayer(playerId, "auto ban: score " .. tostring(scores[playerId]) .. " (" .. violationType .. ")", "CloxinAntiCheat")
     elseif scores[playerId] >= cfg.kickThreshold then
@@ -225,6 +260,7 @@ AddEventHandler("playerDropped", function(reason)
     scores[playerId] = nil
     entityCreateLog[playerId] = nil
     lastReportAt[playerId] = nil
+    lastScreenshotAt[playerId] = nil
     for key in pairs(lastViolationAt) do
         if string.find(key, "^" .. tostring(playerId) .. ":", 1, false) then
             lastViolationAt[key] = nil
@@ -431,6 +467,17 @@ end, false)
 
 exports("GetViolationScore", function(playerId)
     return scores[tonumber(playerId)] or 0
+end)
+
+-- Other server resources can call this after a legitimate teleport
+-- (admin TP, instance warp) so the next sample starts a fresh baseline
+-- instead of scoring the jump as a teleport violation.
+exports("MarkTrustedTeleport", function(playerId)
+    local pid = tonumber(playerId)
+    if pid then
+        states[pid] = nil
+    end
+    return true
 end)
 
 exports("IsWithinDistanceOfPed", function(playerId, coords, maxDistance)
