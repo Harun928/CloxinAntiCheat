@@ -46,6 +46,7 @@ on the server and scored:
 | `invalid_health` | health above maxHealth or below 0 | 10 |
 | `invalid_armour` | armour above maxArmour or below 0 | 10 |
 | `sudden_heal` | health jump faster than maxHealPerSecond + tolerance | 5 |
+| `heartbeat_mismatch` | client heartbeat position/health disagrees with server-sampled state beyond tolerance | 10 |
 | `teleport` | implied speed above teleportSpeed (400 m/s default) | 10 |
 | `speed` | implied speed above on-foot/vehicle caps | 5 |
 | `banned_weapon` | equipped weapon (server-synced current weapon) in `bannedWeapons` | 15 |

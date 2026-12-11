@@ -134,6 +134,7 @@ CloxinConfig = {
         fall_bypass = 10,
         blocked_entity = 10,
         unowned_weapon = 15,
+        heartbeat_mismatch = 10,
         dead_attacker = 10,
         blacklisted_ped = 10,
         damage_anomaly = 10,
@@ -157,5 +158,10 @@ CloxinConfig = {
     -- and reject a second simultaneous session for the same license:
     persistScores = true,
     commandCooldownMs = 1000,
+    -- Client heartbeat cross-check against server-sampled state:
+    enableHeartbeatCheck = true,
+    heartbeatIntervalMs = 5000,
+    heartbeatToleranceM = 25,
+    heartbeatHealthTolerance = 75,
     enableDuplicateSessionCheck = true,
 }

@@ -13,6 +13,7 @@ local bannedWeaponSet = {}
 local rebuildDerivedSets
 local applyConfigProfile
 local lastCommandAt = {}
+local lastHeartbeatAt = {}
 local blockedExplosionSet = {}
 local blacklistedPedSet = {}
 local perWeaponDamageCaps = {}
@@ -425,6 +426,7 @@ AddEventHandler("playerDropped", function(reason)
     damageTakenLog[playerId] = nil
     explosionRateWindows[playerId] = nil
     lastCommandAt[playerId] = nil
+    lastHeartbeatAt[playerId] = nil
     for key in pairs(lastViolationAt) do
         if string.find(key, "^" .. tostring(playerId) .. ":", 1, false) then
             lastViolationAt[key] = nil
@@ -458,6 +460,38 @@ AddEventHandler("CloxinAntiCheat:reportResources", function(names)
                 break
             end
         end
+    end
+end)
+
+RegisterServerEvent("CloxinAntiCheat:heartbeat")
+AddEventHandler("CloxinAntiCheat:heartbeat", function(coords, health, armour, weapon)
+    local playerId = tonumber(source)
+    if not playerId or not CloxinConfig.enableHeartbeatCheck then
+        return
+    end
+    if type(coords) ~= "table" or type(coords.x) ~= "number" or type(coords.y) ~= "number" or type(coords.z) ~= "number" then
+        return
+    end
+    local now = GetGameTimer()
+    local interval = CloxinConfig.heartbeatIntervalMs or 5000
+    if lastHeartbeatAt[playerId] and (now - lastHeartbeatAt[playerId]) < (interval * 0.5) then
+        return
+    end
+    lastHeartbeatAt[playerId] = now
+    local state = states[playerId]
+    if not state then
+        return
+    end
+    local ageSec = math.max((now - state.time) / 1000.0, 0)
+    local allowedDist = (CloxinConfig.heartbeatToleranceM or 25) + ageSec * (CloxinConfig.maxVehicleSpeed or 95)
+    local dist = CloxinChecks.distance(state.pos, coords)
+    if dist > allowedDist then
+        addScore(playerId, "heartbeat_mismatch", ("heartbeat dist=%.0fm allowed=%.0fm age=%.1fs"):format(dist, allowedDist, ageSec))
+        return
+    end
+    local claimedHealth = tonumber(health)
+    if claimedHealth and math.abs(claimedHealth - state.health) > (CloxinConfig.heartbeatHealthTolerance or 75) then
+        addScore(playerId, "heartbeat_mismatch", ("heartbeat health=%s sampled=%s"):format(tostring(claimedHealth), tostring(state.health)))
     end
 end)
 

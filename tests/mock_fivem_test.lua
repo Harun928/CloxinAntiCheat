@@ -22,7 +22,12 @@ local exportFns = {}
 local deferralDone = "__unset__"
 
 function GetCurrentResourceName() return "CloxinAntiCheat" end
-function LoadResourceFile(res, file) return "{}" end
+function LoadResourceFile(res, file)
+    if file == "shared/config.lua" then
+        return 'CloxinConfig.bannedWeapons = { "WEAPON_TEST" }'
+    end
+    return "{}"
+end
 function SaveResourceFile(res, file, data, len) savedFiles[file] = data; return true end
 json = { encode = function(v) return "{}" end, decode = function(s) return {} end }
 function joaat(name) if name == "WEAPON_TEST" or name == "PED_TEST" then return 777 end return 888 end
@@ -349,5 +354,17 @@ mockWeapon = 777
 advance(20000)
 handlers["weaponDamageEvent"](1, { weaponType = 777, weaponDamage = 10 })
 assertEq(score(), 40, "banned weapon still blocked after config reload")
+
+
+mockInvincible = false
+scan()
+advance(2000)
+source = 1
+handlers["CloxinAntiCheat:heartbeat"]({ x = mockCoords.x + 500, y = mockCoords.y, z = mockCoords.z }, 150, 50, 1)
+assertEq(score(), 50, "heartbeat position far from sampled state adds mismatch")
+
+advance(10000)
+handlers["CloxinAntiCheat:heartbeat"]({ x = mockCoords.x, y = mockCoords.y, z = mockCoords.z }, 0, 50, 1)
+assertEq(score(), 60, "heartbeat health far from sampled state adds mismatch")
 
 print("MOCK_FIVEM_TESTS_OK")
