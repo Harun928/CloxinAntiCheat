@@ -84,3 +84,11 @@ function CloxinChecks.weaponDamageExceeded(weaponType, damage, globalCap, perWea
     end
     return damage > cap, cap
 end
+
+
+function CloxinChecks.isImpossibleDistance(attackerPos, victimPos, maxDistance)
+    if not attackerPos or not victimPos or not maxDistance or maxDistance <= 0 then
+        return false
+    end
+    return CloxinChecks.distance(attackerPos, victimPos) > maxDistance
+end

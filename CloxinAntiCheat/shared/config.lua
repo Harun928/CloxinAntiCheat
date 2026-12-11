@@ -44,6 +44,10 @@ CloxinConfig = {
     -- Damage-event flood / impossible-hit-rate guard (fixed 1s window):
     enableDamageRateCheck = true,
     maxDamageEventsPerSecond = 80,
+    -- Damage claimed from farther than this (attacker ped to victim
+    -- entity, both read server-side at event time) is impossible.
+    enableDamageDistanceCheck = true,
+    maxDamageDistance = 1000,
     aimbotWindowMs = 60000,
     aimbotMinHeadshots = 20,
     aimbotHeadshotRatio = 0.8,
@@ -91,6 +95,7 @@ CloxinConfig = {
         give_weapon = 10,
         aimbot_suspect = 5,
         rapid_fire = 10,
+        impossible_distance = 10,
     },
     kickThreshold = 30,
     banThreshold = 60,

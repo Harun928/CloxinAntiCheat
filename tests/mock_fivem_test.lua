@@ -5,6 +5,7 @@
 
 local mockNow = 100000
 local mockCoords = { x = 0, y = 0, z = 0 }
+local mockVictimCoords = { x = 0, y = 0, z = 0 }
 local mockHealth = 150
 local mockArmour = 50
 local mockWeapon = 1
@@ -26,7 +27,11 @@ function GetPlayers() return { "1" } end
 function GetPlayerPed(id) return 42 end
 function GetPlayerName(id) return "Tester" end
 function GetPlayerIdentifiers(id) return { "license:abc" } end
-function GetEntityCoords(ped) return { x = mockCoords.x, y = mockCoords.y, z = mockCoords.z } end
+function GetEntityCoords(handle)
+    local src = (handle == 999) and mockVictimCoords or mockCoords
+    return { x = src.x, y = src.y, z = src.z }
+end
+function NetworkGetEntityFromNetworkId(netId) return netId == 555 and 999 or 0 end
 function GetEntityHealth(ped) return mockHealth end
 function GetPedArmour(ped) return mockArmour end
 function GetSelectedPedWeapon(ped) return mockWeapon end
@@ -213,5 +218,10 @@ for i = 1, 81 do
     handlers["weaponDamageEvent"](1, { weaponType = 999, weaponDamage = 10, willKill = false })
 end
 assertEq(score(), 150, "damage event flood over the 1s rate limit adds 10")
+
+mockVictimCoords.x = mockCoords.x + 1500
+advance(2000)
+handlers["weaponDamageEvent"](1, { weaponType = 999, weaponDamage = 10, hitGlobalId = 555 })
+assertEq(score(), 160, "impossible damage distance adds 10")
 
 print("MOCK_FIVEM_TESTS_OK")

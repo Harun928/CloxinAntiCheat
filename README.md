@@ -58,6 +58,7 @@ on the server and scored:
 | `give_weapon` | client-originated `giveWeaponEvent` while `blockClientGiveWeapon` is on (canceled) | 10 |
 | `aimbot_suspect` | headshot ratio/count over the window crosses configured suspicion thresholds (opt-in heuristic) | 5 |
 | `rapid_fire` | damage events over `maxDamageEventsPerSecond` in a fixed 1s window (event canceled) | 10 |
+| `impossible_distance` | claimed damage from beyond `maxDamageDistance` (attacker and victim positions read server-side at event time, event canceled) | 10 |
 
 Scoring, not instant punishment: the same violation type scores at most
 once per `violationCooldownMs`, scores accumulate, and at `kickThreshold`

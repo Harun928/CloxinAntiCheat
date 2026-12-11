@@ -393,6 +393,25 @@ local function trackDamageRate(playerId)
     return window.count > (CloxinConfig.maxDamageEventsPerSecond or 80)
 end
 
+local function damageDistanceImpossible(sender, data)
+    if type(NetworkGetEntityFromNetworkId) ~= "function" then
+        return false
+    end
+    local netId = tonumber(data.hitGlobalId)
+    if not netId or netId == 0 then
+        return false
+    end
+    local attackerPed = GetPlayerPed(sender)
+    if not attackerPed or attackerPed == 0 then
+        return false
+    end
+    local victim = NetworkGetEntityFromNetworkId(netId)
+    if not victim or victim == 0 then
+        return false
+    end
+    return CloxinChecks.isImpossibleDistance(GetEntityCoords(attackerPed), GetEntityCoords(victim), CloxinConfig.maxDamageDistance or 1000)
+end
+
 -- weaponDamageEvent: OneSync parsed event, handler(sender, data), cancelable.
 -- data.weaponType is the weapon hash, data.weaponDamage the claimed damage.
 AddEventHandler("weaponDamageEvent", function(sender, data)
@@ -414,6 +433,12 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
     elseif rateExceeded then
         reason = "damage event rate over limit"
         vtype = "rapid_fire"
+    elseif CloxinConfig.enableDamageDistanceCheck and damageDistanceImpossible(sender, data) then
+        local dist = CloxinChecks.distance(
+            GetEntityCoords(GetPlayerPed(sender)),
+            GetEntityCoords(NetworkGetEntityFromNetworkId(tonumber(data.hitGlobalId))))
+        reason = ("impossible damage distance %.0f m over limit %.0f m"):format(dist, CloxinConfig.maxDamageDistance or 1000)
+        vtype = "impossible_distance"
     elseif data.overrideDefaultDamage then
         local dmg = tonumber(data.weaponDamage)
         local over, cap = CloxinChecks.weaponDamageExceeded(data.weaponType, dmg, CloxinConfig.maxWeaponDamage or 0, perWeaponDamageCaps)

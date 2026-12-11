@@ -56,4 +56,7 @@ local overGlobal = CloxinChecks.weaponDamageExceeded(888, 50, 30, {})
 assertTrue(overGlobal, "global cap exceeded")
 assertTrue(not CloxinChecks.weaponDamageExceeded(888, nil, 30, {}), "missing damage never exceeds")
 
+assertTrue(not CloxinChecks.isImpossibleDistance({ x = 0, y = 0, z = 0 }, { x = 900, y = 0, z = 0 }, 1000), "900m claim within limit")
+assertTrue(CloxinChecks.isImpossibleDistance({ x = 0, y = 0, z = 0 }, { x = 1500, y = 0, z = 0 }, 1000), "1500m claim impossible")
+
 print("ALL_LUA_TESTS_OK")
