@@ -117,3 +117,27 @@ function CloxinChecks.isSnap(prevHeading, heading, dtMs, maxIntervalMs, minAngle
     end
     return CloxinChecks.headingDelta(prevHeading, heading) >= minAngleDeg
 end
+
+
+function CloxinChecks.validateConfig(cfg)
+    local warnings = {}
+    if not cfg then
+        return { "config is nil" }
+    end
+    if (cfg.sampleIntervalMs or 2000) < 100 then
+        warnings[#warnings + 1] = "sampleIntervalMs below 100"
+    end
+    if (cfg.kickThreshold or 30) <= 0 then
+        warnings[#warnings + 1] = "kickThreshold must be positive"
+    end
+    if (cfg.banThreshold or 60) < (cfg.kickThreshold or 30) then
+        warnings[#warnings + 1] = "banThreshold below kickThreshold"
+    end
+    if (cfg.maxDamageDistance or 1000) < 0 then
+        warnings[#warnings + 1] = "maxDamageDistance is negative"
+    end
+    if (cfg.scoreDecayPerMinute or 0) < 0 then
+        warnings[#warnings + 1] = "scoreDecayPerMinute is negative"
+    end
+    return warnings
+end

@@ -13,6 +13,7 @@ local blockedExplosionSet = {}
 local blacklistedPedSet = {}
 local perWeaponDamageCaps = {}
 local perWeaponDistanceCaps = {}
+local unarmedHash = joaat("WEAPON_UNARMED")
 local entityCreateLog = {}
 local lastReportAt = {}
 local lastScreenshotAt = {}
@@ -244,6 +245,14 @@ local function samplePlayer(playerId)
     -- it reports the equipped (synced) weapon, not the weapon-wheel selection.
     if CloxinChecks.isBannedWeapon(weapon, bannedWeaponSet) then
         addScore(playerId, "banned_weapon", "weapon=" .. tostring(weapon))
+    end
+    if cfg.weaponOwnershipExport and cfg.weaponOwnershipExport ~= "" and weapon ~= 0 and weapon ~= unarmedHash and type(GetResourceState) == "function" and GetResourceState(cfg.weaponOwnershipExport) == "started" then
+        local ownedOk, owned = pcall(function()
+            return exports[cfg.weaponOwnershipExport]:IsWeaponOwned(playerId, weapon)
+        end)
+        if ownedOk and owned == false then
+            addScore(playerId, "unowned_weapon", "weapon=" .. tostring(weapon))
+        end
     end
     if cfg.enableInvincibleCheck and type(GetPlayerInvincible) == "function" and GetPlayerInvincible(tostring(playerId)) then
         addScore(playerId, "invincible_flag", "GetPlayerInvincible returned true")
@@ -887,7 +896,9 @@ CreateThread(function()
                 end
             end
         end
-        Wait(CloxinConfig.sampleIntervalMs)
+        local playerCount = #GetPlayers()
+        local intervalMult = (playerCount > 50 and 3) or (playerCount > 25 and 2) or 1
+        Wait(CloxinConfig.sampleIntervalMs * intervalMult)
     end
 end)
 
@@ -895,6 +906,9 @@ local appliedConfig, profileApplied = CloxinChecks.applyProfile(CloxinConfig, Cl
 CloxinConfig = appliedConfig
 if not profileApplied then
     print(("[CloxinAntiCheat] WARN unknown profile %q, using config values as-is"):format(tostring(CloxinConfig.profile)))
+end
+for _, warning in ipairs(CloxinChecks.validateConfig(CloxinConfig)) do
+    print(("[CloxinAntiCheat] CONFIG WARN %s"):format(warning))
 end
 loadScores()
 loadBans()

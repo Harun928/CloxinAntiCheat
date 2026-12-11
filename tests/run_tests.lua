@@ -67,4 +67,9 @@ assertEq(CloxinChecks.headingDelta(0, 180), 180.0, "heading delta opposite")
 assertTrue(CloxinChecks.isSnap(0, 170, 50, 100, 150), "fast extreme turn is a snap")
 assertTrue(not CloxinChecks.isSnap(0, 170, 500, 100, 150), "slow turn is not a snap")
 
+local badWarnings = CloxinChecks.validateConfig({ sampleIntervalMs = 10, kickThreshold = 0, banThreshold = -5, maxDamageDistance = -1, scoreDecayPerMinute = -2 })
+assertTrue(#badWarnings >= 4, "invalid config produces warnings")
+local goodWarnings = CloxinChecks.validateConfig({ sampleIntervalMs = 2000, kickThreshold = 30, banThreshold = 60, maxDamageDistance = 1000, scoreDecayPerMinute = 1 })
+assertEq(#goodWarnings, 0, "valid config produces no warnings")
+
 print("ALL_LUA_TESTS_OK")

@@ -131,6 +131,25 @@ simultaneous session for the same license is rejected at connecting.
 Disable with `persistScores = false` / `enableDuplicateSessionCheck = false`
 in `shared/config.lua` if your setup handles sessions differently.
 
+### Weapon ownership hook (framework integration)
+
+Set `weaponOwnershipExport` in `shared/config.lua` to the name of a
+server resource exposing this export:
+
+```lua
+exports("IsWeaponOwned", function(playerId, weaponHash)
+    -- return true (owned), false (definitely not owned), or nil (unknown)
+end)
+```
+
+When the checker resource is started, sampled equipped weapons that the
+checker explicitly reports as not-owned are scored (`unowned_weapon`).
+Unknown/nil answers and a missing checker resource never score, so this
+stays safe with ESX/QBCore/ox_inventory-style inventories behind your
+own bridge resource. Config values are validated at startup (invalid
+thresholds print `CONFIG WARN` lines), and the sampling interval widens
+automatically on busy servers (x2 above 25 players, x3 above 50).
+
 ## Tuning / false positives (read this)
 
 - Framework teleports, revive/heal items, admin teleports and modded

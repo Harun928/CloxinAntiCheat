@@ -59,6 +59,7 @@ function AddEventHandler(name, fn) handlers[name] = fn end
 function RegisterCommand(name, fn, restricted) commands[name] = fn end
 local screenshotCalls = 0
 local screenshotExport = setmetatable({}, { __call = function(_, name, fn) exportFns[name] = fn end })
+screenshotExport["mockinv"] = { IsWeaponOwned = function(self, playerId, hash) return hash ~= 4242 end }
 screenshotExport["screenshot-basic"] = {
     requestClientScreenshot = function(self, player, options, cb)
         screenshotCalls = screenshotCalls + 1
@@ -78,6 +79,7 @@ end
 
 dofile("CloxinAntiCheat/shared/config.lua")
 CloxinConfig.bannedWeapons = { "WEAPON_TEST" }
+CloxinConfig.weaponOwnershipExport = "mockinv"
 CloxinConfig.blockedExplosionTypes = { 5 }
 CloxinConfig.blacklistedPedModels = { "PED_TEST" }
 CloxinConfig.maxWeaponDamageByWeapon = { WEAPON_CAP_TEST = 40.0 }
@@ -320,5 +322,13 @@ source = 8
 deferralDone = "__unset__"
 handlers["playerConnecting"]("Tester3", function() end, deferrals)
 assertTrue(type(deferralDone) == "string" and string.find(deferralDone, "duplicate session", 1, true) ~= nil, "duplicate license session rejected")
+
+mockWeapon = 4242
+mockInvincible = false
+mockPedModel = 111
+advance(2000)
+scan()
+assertEq(score(), 15, "checker-reported unowned weapon adds 15 to the fresh session")
+mockWeapon = 1
 
 print("MOCK_FIVEM_TESTS_OK")

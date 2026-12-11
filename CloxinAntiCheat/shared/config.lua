@@ -127,6 +127,7 @@ CloxinConfig = {
         explosion_abuse = 10,
         explosion_spam = 10,
         blocked_entity = 10,
+        unowned_weapon = 15,
         dead_attacker = 10,
         blacklisted_ped = 10,
         damage_anomaly = 10,
@@ -143,6 +144,9 @@ CloxinConfig = {
     kickThreshold = 30,
     banThreshold = 60,
     enableAutoBan = false,
+    -- External inventory checker resource exposing IsWeaponOwned(playerId, weaponHash) -> true/false/nil.
+    -- Empty disables the ownership check. Nil (unknown) never scores.
+    weaponOwnershipExport = "",
     -- Persist violation scores by license identifier across reconnects,
     -- and reject a second simultaneous session for the same license:
     persistScores = true,
