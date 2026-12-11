@@ -50,7 +50,8 @@ on the server and scored:
 | `speed` | implied speed above on-foot/vehicle caps | 5 |
 | `banned_weapon` | equipped weapon (server-synced current weapon) in `bannedWeapons` | 15 |
 | `suspicious_resource` | client-reported resource name matches a configured substring | 15 |
-| `entity_spam` | entity creations over the window limit (opt-in, see below) | 10 |
+| `entity_spam` | entity creations over the window or per-type limit (opt-in, see below) | 10 |
+| `blocked_entity` | creation of a model listed in `blockedEntityModels` (creation canceled) | 10 |
 | `explosion_abuse` | blocked explosion type or damageScale over the limit (event canceled) | 10 |
 | `explosion_spam` | explosion events over `maxExplosionsPerSecond` in a fixed 1s window (event canceled) | 10 |
 | `blacklisted_ped` | ped model in `blacklistedPedModels` | 10 |

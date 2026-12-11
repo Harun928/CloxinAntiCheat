@@ -21,6 +21,7 @@ local damageRateWindows = {}
 local damageTakenLog = {}
 local vehicleDamageLog = {}
 local explosionRateWindows = {}
+local blockedEntityModelSet = {}
 
 local function saveBans()
     local ok, err = pcall(function()
@@ -314,7 +315,11 @@ AddEventHandler("playerDropped", function(reason)
     end
     states[playerId] = nil
     scores[playerId] = nil
-    entityCreateLog[playerId] = nil
+    for key in pairs(entityCreateLog) do
+        if string.find(key, "^" .. tostring(playerId) .. ":", 1, false) then
+            entityCreateLog[key] = nil
+        end
+    end
     lastReportAt[playerId] = nil
     lastScreenshotAt[playerId] = nil
     aimbotLog[playerId] = nil
@@ -364,26 +369,42 @@ end)
 -- present; server/script-created entities without a player source skip
 -- the per-player flood accounting.
 AddEventHandler("entityCreating", function(entity)
+    local playerId = tonumber(source)
+    if type(GetEntityModel) == "function" then
+        local model = GetEntityModel(entity)
+        if blockedEntityModelSet[model] then
+            CancelEvent()
+            if playerId and playerId ~= 0 then
+                addScore(playerId, "blocked_entity", "model=" .. tostring(model))
+            end
+            return
+        end
+    end
     if not CloxinConfig.enableEntitySpam then
         return
     end
-    local playerId = tonumber(source)
     if not playerId or playerId == 0 then
         return
     end
+    local etype = 0
+    if type(GetEntityType) == "function" then
+        etype = tonumber(GetEntityType(entity)) or 0
+    end
+    local key = tostring(playerId) .. ":" .. tostring(etype)
     local now = GetGameTimer()
     local window = CloxinConfig.entitySpamWindowMs or 10000
     local kept = {}
-    for _, ts in ipairs(entityCreateLog[playerId] or {}) do
+    for _, ts in ipairs(entityCreateLog[key] or {}) do
         if now - ts < window then
             kept[#kept + 1] = ts
         end
     end
     kept[#kept + 1] = now
-    entityCreateLog[playerId] = kept
-    if #kept > (CloxinConfig.maxEntitiesPerWindow or 30) then
+    entityCreateLog[key] = kept
+    local limit = (CloxinConfig.entityTypeLimits and CloxinConfig.entityTypeLimits[etype]) or CloxinConfig.maxEntitiesPerWindow or 30
+    if #kept > limit then
         CancelEvent()
-        addScore(playerId, "entity_spam", ("count=%d window=%dms"):format(#kept, window))
+        addScore(playerId, "entity_spam", ("count=%d type=%s window=%dms"):format(#kept, tostring(etype), window))
     end
 end)
 
@@ -821,6 +842,9 @@ for name, cap in pairs(CloxinConfig.maxWeaponDamageByWeapon or {}) do
 end
 for name, cap in pairs(CloxinConfig.maxDamageDistanceByWeapon or {}) do
     perWeaponDistanceCaps[joaat(name)] = tonumber(cap)
+end
+for _, name in ipairs(CloxinConfig.blockedEntityModels or {}) do
+    blockedEntityModelSet[joaat(name)] = true
 end
 print(("[CloxinAntiCheat] loaded: bans=%d banned_weapons=%d kick=%d ban=%d auto_ban=%s profile=%s blocked_explosions=%d blacklisted_peds=%d"):format(
     #bans, #CloxinConfig.bannedWeapons, CloxinConfig.kickThreshold, CloxinConfig.banThreshold, tostring(CloxinConfig.enableAutoBan), tostring(CloxinConfig.profile), #(CloxinConfig.blockedExplosionTypes or {}), #(CloxinConfig.blacklistedPedModels or {})))

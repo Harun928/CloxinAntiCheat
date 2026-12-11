@@ -83,6 +83,7 @@ CloxinConfig.blacklistedPedModels = { "PED_TEST" }
 CloxinConfig.maxWeaponDamageByWeapon = { WEAPON_CAP_TEST = 40.0 }
 CloxinConfig.maxDamageDistanceByWeapon = { WEAPON_CAP_TEST = 100.0 }
 CloxinConfig.blockedResourceStartPatterns = { "evil" }
+CloxinConfig.blockedEntityModels = { "PED_TEST" }
 CloxinConfig.enableAimbotHeuristic = false
 dofile("CloxinAntiCheat/shared/checks.lua")
 dofile("CloxinAntiCheat/server/secrets.lua")
@@ -297,5 +298,15 @@ mockBuckets[1] = 1
 handlers["weaponDamageEvent"](2, { weaponType = 999, weaponDamage = 10, hitGlobalId = 555 })
 assertEq(score(), 245, "cross-bucket damage does not score the victim")
 assertEq(exportFns.GetViolationScore(2), 10, "cross-bucket damage adds impossible_distance to the attacker")
+
+source = 1
+for i = 1, 11 do
+    handlers["entityCreating"](2000 + i)
+end
+assertEq(score(), 255, "vehicle creation flood over per-type limit adds entity_spam")
+
+mockPedModel = 777
+handlers["entityCreating"](3001)
+assertEq(score(), 265, "blocked entity model creation is canceled and scored")
 
 print("MOCK_FIVEM_TESTS_OK")

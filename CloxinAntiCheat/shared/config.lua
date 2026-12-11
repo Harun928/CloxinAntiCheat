@@ -27,6 +27,10 @@ CloxinConfig = {
     enableEntitySpam = false,
     entitySpamWindowMs = 10000,
     maxEntitiesPerWindow = 30,
+    -- Per-type creation limits override the global one (1=ped, 2=vehicle, 3=object):
+    entityTypeLimits = { [1] = 30, [2] = 10, [3] = 100 },
+    -- Entity model names that may never be created (matched via GetEntityModel):
+    blockedEntityModels = {},
 
     -- Explosion blocking by type id (0=grenade, 4=rocket, 5=tank shell, ...):
     blockedExplosionTypes = {},
@@ -122,6 +126,7 @@ CloxinConfig = {
         entity_spam = 10,
         explosion_abuse = 10,
         explosion_spam = 10,
+        blocked_entity = 10,
         dead_attacker = 10,
         blacklisted_ped = 10,
         damage_anomaly = 10,
