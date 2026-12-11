@@ -314,6 +314,47 @@ AddEventHandler("explosionEvent", function(sender, ev)
     end
 end)
 
+-- weaponDamageEvent: OneSync parsed event, handler(sender, data), cancelable.
+-- data.weaponType is the weapon hash, data.weaponDamage the claimed damage.
+AddEventHandler("weaponDamageEvent", function(sender, data)
+    if type(data) ~= "table" then
+        return
+    end
+    local reason = nil
+    local vtype = "damage_anomaly"
+    if CloxinChecks.isBannedWeapon(data.weaponType, bannedWeaponSet) then
+        reason = "damage with banned weapon " .. tostring(data.weaponType)
+        vtype = "banned_weapon"
+    else
+        local cap = CloxinConfig.maxWeaponDamage or 0
+        local dmg = tonumber(data.weaponDamage)
+        if cap > 0 and dmg and dmg > cap then
+            reason = ("weaponDamage %.1f over limit %.1f"):format(dmg, cap)
+        end
+    end
+    if reason then
+        CancelEvent()
+        local playerId = tonumber(sender)
+        if playerId and playerId ~= 0 then
+            addScore(playerId, vtype, reason)
+        end
+    end
+end)
+
+-- giveWeaponEvent: client trying to hand a weapon to a (networked) ped.
+-- Servers should grant weapons from server code, so this is cancelable and
+-- scored when the operator opts in with blockClientGiveWeapon.
+AddEventHandler("giveWeaponEvent", function(sender, data)
+    if not CloxinConfig.blockClientGiveWeapon then
+        return
+    end
+    CancelEvent()
+    local playerId = tonumber(sender)
+    if playerId and playerId ~= 0 then
+        addScore(playerId, "give_weapon", "client attempted to give weapon " .. tostring(data and data.weaponType))
+    end
+end)
+
 local function isAdmin(src)
     return src == 0 or IsPlayerAceAllowed(src, "cloxinanticheat.admin")
 end

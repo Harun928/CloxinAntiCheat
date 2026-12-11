@@ -28,6 +28,12 @@ CloxinConfig = {
     -- Ped model names that are never legitimately used by players here:
     blacklistedPedModels = {},
 
+    -- weaponDamageEvent damage cap (0 = disabled). Values are
+    -- weapon-specific in GTA, so only enable with a tested threshold.
+    maxWeaponDamage = 0,
+    -- Cancel client-originated giveWeaponEvent attempts (opt-in).
+    blockClientGiveWeapon = false,
+
     -- Bounds for the client resource-report surface:
     maxReportedResources = 256,
     reportResourcesCooldownMs = 5000,
@@ -62,6 +68,8 @@ CloxinConfig = {
         entity_spam = 10,
         explosion_abuse = 10,
         blacklisted_ped = 10,
+        damage_anomaly = 10,
+        give_weapon = 10,
     },
     kickThreshold = 30,
     banThreshold = 60,

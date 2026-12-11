@@ -158,4 +158,13 @@ mockPedModel = 777
 scan()
 assertEq(score(), 85, "blacklisted ped model adds 10")
 
+local cancelsBeforeDamage = cancelCalls
+handlers["weaponDamageEvent"](1, { weaponType = 777, weaponDamage = 50 })
+assertEq(score(), 100, "damage with banned weapon adds 15")
+assertTrue(cancelCalls > cancelsBeforeDamage, "banned weapon damage event is canceled")
+
+CloxinConfig.blockClientGiveWeapon = true
+handlers["giveWeaponEvent"](1, { pedId = 42, weaponType = 123, ammo = 10 })
+assertEq(score(), 110, "client give-weapon attempt adds 10")
+
 print("MOCK_FIVEM_TESTS_OK")

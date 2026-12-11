@@ -52,6 +52,9 @@ on the server and scored:
 | `entity_spam` | entity creations over the window limit (opt-in, see below) | 10 |
 | `explosion_abuse` | blocked explosion type or damageScale over the limit (event canceled) | 10 |
 | `blacklisted_ped` | ped model in `blacklistedPedModels` | 10 |
+| `banned_weapon` (damage) | damage dealt with a banned weapon (`weaponDamageEvent` canceled) | 15 |
+| `damage_anomaly` | `weaponDamage` over `maxWeaponDamage` (opt-in cap, event canceled) | 10 |
+| `give_weapon` | client-originated `giveWeaponEvent` while `blockClientGiveWeapon` is on (canceled) | 10 |
 
 Scoring, not instant punishment: the same violation type scores at most
 once per `violationCooldownMs`, scores accumulate, and at `kickThreshold`
