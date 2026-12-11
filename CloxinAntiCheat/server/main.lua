@@ -14,6 +14,7 @@ local entityCreateLog = {}
 local lastReportAt = {}
 local lastScreenshotAt = {}
 local aimbotLog = {}
+local damageRateWindows = {}
 
 local function saveBans()
     local ok, err = pcall(function()
@@ -264,6 +265,7 @@ AddEventHandler("playerDropped", function(reason)
     lastReportAt[playerId] = nil
     lastScreenshotAt[playerId] = nil
     aimbotLog[playerId] = nil
+    damageRateWindows[playerId] = nil
     for key in pairs(lastViolationAt) do
         if string.find(key, "^" .. tostring(playerId) .. ":", 1, false) then
             lastViolationAt[key] = nil
@@ -380,6 +382,17 @@ local function trackAimbot(playerId, data)
     end
 end
 
+local function trackDamageRate(playerId)
+    local now = GetGameTimer()
+    local window = damageRateWindows[playerId]
+    if not window or (now - window.start) >= 1000 then
+        window = { start = now, count = 0 }
+        damageRateWindows[playerId] = window
+    end
+    window.count = window.count + 1
+    return window.count > (CloxinConfig.maxDamageEventsPerSecond or 80)
+end
+
 -- weaponDamageEvent: OneSync parsed event, handler(sender, data), cancelable.
 -- data.weaponType is the weapon hash, data.weaponDamage the claimed damage.
 AddEventHandler("weaponDamageEvent", function(sender, data)
@@ -388,10 +401,20 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
     end
     local reason = nil
     local vtype = "damage_anomaly"
+    local rateExceeded = false
+    if CloxinConfig.enableDamageRateCheck then
+        local ratePlayer = tonumber(sender)
+        if ratePlayer and ratePlayer ~= 0 then
+            rateExceeded = trackDamageRate(ratePlayer)
+        end
+    end
     if CloxinChecks.isBannedWeapon(data.weaponType, bannedWeaponSet) then
         reason = "damage with banned weapon " .. tostring(data.weaponType)
         vtype = "banned_weapon"
-    else
+    elseif rateExceeded then
+        reason = "damage event rate over limit"
+        vtype = "rapid_fire"
+    elseif data.overrideDefaultDamage then
         local dmg = tonumber(data.weaponDamage)
         local over, cap = CloxinChecks.weaponDamageExceeded(data.weaponType, dmg, CloxinConfig.maxWeaponDamage or 0, perWeaponDamageCaps)
         if over then

@@ -194,7 +194,7 @@ scan()
 assertEq(score(), 125, "trusted teleport does not score on the next sample")
 
 local cancelsBeforeCap = cancelCalls
-handlers["weaponDamageEvent"](1, { weaponType = 888, weaponDamage = 50 })
+handlers["weaponDamageEvent"](1, { weaponType = 888, weaponDamage = 50, overrideDefaultDamage = true })
 assertEq(score(), 135, "per-weapon damage cap exceeded adds 10")
 assertTrue(cancelCalls > cancelsBeforeCap, "over-cap damage event is canceled")
 
@@ -208,5 +208,10 @@ for i = 1, 20 do
     handlers["weaponDamageEvent"](1, { weaponType = 999, weaponDamage = 10, willKill = true, hitComponent = 31086 })
 end
 assertEq(score(), 140, "20 headshot kills in window adds aimbot suspicion")
+
+for i = 1, 81 do
+    handlers["weaponDamageEvent"](1, { weaponType = 999, weaponDamage = 10, willKill = false })
+end
+assertEq(score(), 150, "damage event flood over the 1s rate limit adds 10")
 
 print("MOCK_FIVEM_TESTS_OK")

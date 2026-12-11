@@ -54,9 +54,10 @@ on the server and scored:
 | `explosion_abuse` | blocked explosion type or damageScale over the limit (event canceled) | 10 |
 | `blacklisted_ped` | ped model in `blacklistedPedModels` | 10 |
 | `banned_weapon` (damage) | damage dealt with a banned weapon (`weaponDamageEvent` canceled) | 15 |
-| `damage_anomaly` | `weaponDamage` over the global or per-weapon cap (`maxWeaponDamageByWeapon`, event canceled) | 10 |
+| `damage_anomaly` | `weaponDamage` over the global or per-weapon cap (`maxWeaponDamageByWeapon`) when the client sends `overrideDefaultDamage` (event canceled) | 10 |
 | `give_weapon` | client-originated `giveWeaponEvent` while `blockClientGiveWeapon` is on (canceled) | 10 |
 | `aimbot_suspect` | headshot ratio/count over the window crosses configured suspicion thresholds (opt-in heuristic) | 5 |
+| `rapid_fire` | damage events over `maxDamageEventsPerSecond` in a fixed 1s window (event canceled) | 10 |
 
 Scoring, not instant punishment: the same violation type scores at most
 once per `violationCooldownMs`, scores accumulate, and at `kickThreshold`

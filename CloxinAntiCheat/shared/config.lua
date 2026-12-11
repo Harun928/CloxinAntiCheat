@@ -41,6 +41,9 @@ CloxinConfig = {
     -- Opt-in only: skilled players exist, so this scores slowly and
     -- should be log-reviewed before any automatic action is trusted.
     enableAimbotHeuristic = false,
+    -- Damage-event flood / impossible-hit-rate guard (fixed 1s window):
+    enableDamageRateCheck = true,
+    maxDamageEventsPerSecond = 80,
     aimbotWindowMs = 60000,
     aimbotMinHeadshots = 20,
     aimbotHeadshotRatio = 0.8,
@@ -87,6 +90,7 @@ CloxinConfig = {
         damage_anomaly = 10,
         give_weapon = 10,
         aimbot_suspect = 5,
+        rapid_fire = 10,
     },
     kickThreshold = 30,
     banThreshold = 60,
