@@ -7,6 +7,10 @@ local states = {}
 local lastViolationAt = {}
 local bans = {}
 local bannedWeaponSet = {}
+local blockedExplosionSet = {}
+local blacklistedPedSet = {}
+local entityCreateLog = {}
+local lastReportAt = {}
 
 local function saveBans()
     local ok, err = pcall(function()
@@ -155,6 +159,12 @@ local function samplePlayer(playerId)
     if CloxinChecks.isBannedWeapon(weapon, bannedWeaponSet) then
         addScore(playerId, "banned_weapon", "weapon=" .. tostring(weapon))
     end
+    if GetEntityModel then
+        local pedModel = GetEntityModel(ped)
+        if blacklistedPedSet[pedModel] then
+            addScore(playerId, "blacklisted_ped", "model=" .. tostring(pedModel))
+        end
+    end
 
     local decayAt = now
     if prev then
@@ -213,6 +223,8 @@ AddEventHandler("playerDropped", function(reason)
     end
     states[playerId] = nil
     scores[playerId] = nil
+    entityCreateLog[playerId] = nil
+    lastReportAt[playerId] = nil
     for key in pairs(lastViolationAt) do
         if string.find(key, "^" .. tostring(playerId) .. ":", 1, false) then
             lastViolationAt[key] = nil
@@ -226,13 +238,78 @@ AddEventHandler("CloxinAntiCheat:reportResources", function(names)
     if not playerId or type(names) ~= "table" then
         return
     end
+    local now = GetGameTimer()
+    local cooldown = CloxinConfig.reportResourcesCooldownMs or 5000
+    if lastReportAt[playerId] and (now - lastReportAt[playerId]) < cooldown then
+        return
+    end
+    lastReportAt[playerId] = now
+    local checked = 0
+    local limit = CloxinConfig.maxReportedResources or 256
     for _, name in pairs(names) do
-        if type(name) == "string" then
+        checked = checked + 1
+        if checked > limit then
+            break
+        end
+        if type(name) == "string" and #name <= 128 then
             local hit, pat = CloxinChecks.matchesSuspiciousResource(name, CloxinConfig.suspiciousResourcePatterns)
             if hit then
                 addScore(playerId, "suspicious_resource", "resource=" .. name .. " pattern=" .. tostring(pat))
                 break
             end
+        end
+    end
+end)
+
+-- entityCreating: cancelable server event (handle) fired before an entity
+-- clone is passed. The creator is identified via the event source when
+-- present; server/script-created entities without a player source skip
+-- the per-player flood accounting.
+AddEventHandler("entityCreating", function(entity)
+    if not CloxinConfig.enableEntitySpam then
+        return
+    end
+    local playerId = tonumber(source)
+    if not playerId or playerId == 0 then
+        return
+    end
+    local now = GetGameTimer()
+    local window = CloxinConfig.entitySpamWindowMs or 10000
+    local kept = {}
+    for _, ts in ipairs(entityCreateLog[playerId] or {}) do
+        if now - ts < window then
+            kept[#kept + 1] = ts
+        end
+    end
+    kept[#kept + 1] = now
+    entityCreateLog[playerId] = kept
+    if #kept > (CloxinConfig.maxEntitiesPerWindow or 30) then
+        CancelEvent()
+        addScore(playerId, "entity_spam", ("count=%d window=%dms"):format(#kept, window))
+    end
+end)
+
+-- explosionEvent: OneSync parsed game event, handler(sender, ev) with
+-- ev.explosionType / ev.damageScale / ev.posX... Cancelable server-side.
+AddEventHandler("explosionEvent", function(sender, ev)
+    if type(ev) ~= "table" then
+        return
+    end
+    local reason = nil
+    local exType = tonumber(ev.explosionType)
+    if exType and blockedExplosionSet[exType] then
+        reason = "blocked explosion type " .. tostring(exType)
+    end
+    local scaleLimit = CloxinConfig.maxExplosionDamageScale or 0
+    local scale = tonumber(ev.damageScale)
+    if not reason and scaleLimit > 0 and scale and scale > scaleLimit then
+        reason = ("damageScale %.2f over limit %.2f"):format(scale, scaleLimit)
+    end
+    if reason then
+        CancelEvent()
+        local playerId = tonumber(sender)
+        if playerId and playerId ~= 0 then
+            addScore(playerId, "explosion_abuse", reason)
         end
     end
 end)
@@ -349,5 +426,11 @@ loadBans()
 for _, name in ipairs(CloxinConfig.bannedWeapons or {}) do
     bannedWeaponSet[joaat(name)] = true
 end
-print(("[CloxinAntiCheat] loaded: bans=%d banned_weapons=%d kick=%d ban=%d auto_ban=%s profile=%s"):format(
-    #bans, #CloxinConfig.bannedWeapons, CloxinConfig.kickThreshold, CloxinConfig.banThreshold, tostring(CloxinConfig.enableAutoBan), tostring(CloxinConfig.profile)))
+for _, exType in ipairs(CloxinConfig.blockedExplosionTypes or {}) do
+    blockedExplosionSet[tonumber(exType)] = true
+end
+for _, name in ipairs(CloxinConfig.blacklistedPedModels or {}) do
+    blacklistedPedSet[joaat(name)] = true
+end
+print(("[CloxinAntiCheat] loaded: bans=%d banned_weapons=%d kick=%d ban=%d auto_ban=%s profile=%s blocked_explosions=%d blacklisted_peds=%d"):format(
+    #bans, #CloxinConfig.bannedWeapons, CloxinConfig.kickThreshold, CloxinConfig.banThreshold, tostring(CloxinConfig.enableAutoBan), tostring(CloxinConfig.profile), #(CloxinConfig.blockedExplosionTypes or {}), #(CloxinConfig.blacklistedPedModels or {})))

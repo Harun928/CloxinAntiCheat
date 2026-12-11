@@ -8,6 +8,7 @@ local mockCoords = { x = 0, y = 0, z = 0 }
 local mockHealth = 150
 local mockArmour = 50
 local mockWeapon = 1
+local mockPedModel = 111
 local mockVehicle = 0
 local dropCalls = {}
 local savedFiles = {}
@@ -29,6 +30,7 @@ function GetEntityCoords(ped) return { x = mockCoords.x, y = mockCoords.y, z = m
 function GetEntityHealth(ped) return mockHealth end
 function GetPedArmour(ped) return mockArmour end
 function GetSelectedPedWeapon(ped) return mockWeapon end
+function GetEntityModel(ped) return mockPedModel end
 function GetVehiclePedIsIn(ped, last) return mockVehicle end
 function IsPlayerAceAllowed(src, ace) return true end
 function DropPlayer(id, reason) dropCalls[#dropCalls + 1] = { id = id, reason = reason } end
@@ -41,7 +43,8 @@ function RegisterServerEvent(name) end
 function AddEventHandler(name, fn) handlers[name] = fn end
 function RegisterCommand(name, fn, restricted) commands[name] = fn end
 function exports(name, fn) exportFns[name] = fn end
-function CancelEvent(msg) deferralDone = msg end
+local cancelCalls = 0
+function CancelEvent(msg) cancelCalls = cancelCalls + 1; deferralDone = msg end
 
 local function assertTrue(cond, msg)
     if not cond then error("ASSERT FAILED: " .. msg) end
@@ -52,6 +55,8 @@ end
 
 dofile("CloxinAntiCheat/shared/config.lua")
 CloxinConfig.bannedWeapons = { "WEAPON_TEST" }
+CloxinConfig.blockedExplosionTypes = { 5 }
+CloxinConfig.blacklistedPedModels = { "PED_TEST" }
 dofile("CloxinAntiCheat/shared/checks.lua")
 dofile("CloxinAntiCheat/server/secrets.lua")
 dofile("CloxinAntiCheat/server/main.lua")
@@ -99,6 +104,9 @@ source = 1
 handlers["CloxinAntiCheat:reportResources"]({ "MyCheatMenu" })
 assertEq(score(), 55, "suspicious resource report adds 15")
 
+handlers["CloxinAntiCheat:reportResources"]({ "MyCheatMenu" })
+assertEq(score(), 55, "immediate repeat report is rate-limited")
+
 commands["cloxinban"](0, { "1", "manual", "reason" })
 assertTrue(savedFiles["bans.json"] ~= nil, "ban persisted via SaveResourceFile")
 
@@ -132,5 +140,22 @@ assertEq(score(), 65, "exempt identifier is not scored")
 advance(600000)
 scan()
 assertEq(score(), 55, "score decays by 10 over ten clean minutes")
+
+CloxinServerSecrets.exemptIdentifiers = {}
+local cancelsBeforeExplosion = cancelCalls
+handlers["explosionEvent"](1, { explosionType = 5, damageScale = 1.0 })
+assertEq(score(), 65, "blocked explosion type adds 10")
+assertTrue(cancelCalls > cancelsBeforeExplosion, "blocked explosion event is canceled")
+
+CloxinConfig.enableEntitySpam = true
+source = 1
+for i = 1, 31 do
+    handlers["entityCreating"](1000 + i)
+end
+assertEq(score(), 75, "entity flood over the window adds 10")
+
+mockPedModel = 777
+scan()
+assertEq(score(), 85, "blacklisted ped model adds 10")
 
 print("MOCK_FIVEM_TESTS_OK")

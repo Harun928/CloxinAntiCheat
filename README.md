@@ -49,6 +49,9 @@ on the server and scored:
 | `speed` | implied speed above on-foot/vehicle caps | 5 |
 | `banned_weapon` | equipped weapon (server-synced current weapon) in `bannedWeapons` | 15 |
 | `suspicious_resource` | client-reported resource name matches a configured substring | 15 |
+| `entity_spam` | entity creations over the window limit (opt-in, see below) | 10 |
+| `explosion_abuse` | blocked explosion type or damageScale over the limit (event canceled) | 10 |
+| `blacklisted_ped` | ped model in `blacklistedPedModels` | 10 |
 
 Scoring, not instant punishment: the same violation type scores at most
 once per `violationCooldownMs`, scores accumulate, and at `kickThreshold`
@@ -109,6 +112,15 @@ have watched its FLAG lines for a while.
   framework, and use `cloxinstatus` + console FLAG lines to tune.
 - `bannedWeapons` ships **empty** on purpose ? only list weapons your
   server never legitimately grants.
+- Entity-flood protection (`enableEntitySpam`) is **off by default**: it
+  attributes creations via the event source and can false-positive on
+  busy scripts. Enable it only after staging, with a window limit your
+  heaviest legitimate spawner stays under.
+- Vehicle-class speed caps are intentionally not implemented:
+  `GetVehicleClass` is a client-only native, so the server only has the
+  global vehicle cap plus the teleport threshold.
+- The client resource report is rate-limited and capped
+  (`reportResourcesCooldownMs`, `maxReportedResources`, 128-char names).
 - `suspiciousResourcePatterns` ships tight on purpose ? widen only with
   care, client-reported names are the weakest signal here.
 

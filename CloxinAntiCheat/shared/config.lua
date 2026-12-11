@@ -15,6 +15,23 @@ CloxinConfig = {
     maxVehicleSpeed = 95,
     teleportSpeed = 400,
 
+    -- Entity-creation flood protection (opt-in: enable only after staging,
+    -- creation attribution relies on the event source being the creator):
+    enableEntitySpam = false,
+    entitySpamWindowMs = 10000,
+    maxEntitiesPerWindow = 30,
+
+    -- Explosion blocking by type id (0=grenade, 4=rocket, 5=tank shell, ...):
+    blockedExplosionTypes = {},
+    maxExplosionDamageScale = 0,
+
+    -- Ped model names that are never legitimately used by players here:
+    blacklistedPedModels = {},
+
+    -- Bounds for the client resource-report surface:
+    maxReportedResources = 256,
+    reportResourcesCooldownMs = 5000,
+
     -- Weapon names (e.g. "WEAPON_MINIGUN") matched against the equipped
     -- weapon the server can see (GetSelectedPedWeapon server alias of
     -- GetCurrentPedWeapon). Empty by default: enable only weapons your
@@ -42,6 +59,9 @@ CloxinConfig = {
         speed = 5,
         banned_weapon = 15,
         suspicious_resource = 15,
+        entity_spam = 10,
+        explosion_abuse = 10,
+        blacklisted_ped = 10,
     },
     kickThreshold = 30,
     banThreshold = 60,
