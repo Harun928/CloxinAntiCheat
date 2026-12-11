@@ -10,6 +10,7 @@ local bannedWeaponSet = {}
 local blockedExplosionSet = {}
 local blacklistedPedSet = {}
 local perWeaponDamageCaps = {}
+local perWeaponDistanceCaps = {}
 local entityCreateLog = {}
 local lastReportAt = {}
 local lastScreenshotAt = {}
@@ -519,7 +520,11 @@ local function damageDistanceImpossible(sender, data)
     if not victim or victim == 0 then
         return false
     end
-    return CloxinChecks.isImpossibleDistance(GetEntityCoords(attackerPed), GetEntityCoords(victim), CloxinConfig.maxDamageDistance or 1000)
+    local cap = perWeaponDistanceCaps[tonumber(data.weaponType)]
+    if cap == nil then
+        cap = CloxinConfig.maxDamageDistance or 1000
+    end
+    return CloxinChecks.isImpossibleDistance(GetEntityCoords(attackerPed), GetEntityCoords(victim), cap)
 end
 
 local function recordVehicleDamage(data)
@@ -578,6 +583,20 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
     end
     local reason = nil
     local vtype = "damage_anomaly"
+    local victimId = victimPlayerId(data)
+    local attackerDead = false
+    if CloxinConfig.enableDeadAttackerCheck then
+        local attackerPed = GetPlayerPed(sender)
+        if attackerPed and attackerPed ~= 0 and GetEntityHealth(attackerPed) <= 0 then
+            attackerDead = true
+        end
+    end
+    local bucketMismatch = false
+    if CloxinConfig.enableDamageBucketCheck and victimId and type(GetPlayerRoutingBucket) == "function" then
+        local aBucket = tonumber(GetPlayerRoutingBucket(tostring(sender)))
+        local vBucket = tonumber(GetPlayerRoutingBucket(tostring(victimId)))
+        bucketMismatch = aBucket ~= nil and vBucket ~= nil and aBucket ~= vBucket
+    end
     local rateExceeded = false
     if CloxinConfig.enableDamageRateCheck then
         local ratePlayer = tonumber(sender)
@@ -591,11 +610,18 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
     elseif rateExceeded then
         reason = "damage event rate over limit"
         vtype = "rapid_fire"
+    elseif attackerDead then
+        reason = "damage claimed from a dead ped"
+        vtype = "dead_attacker"
+    elseif bucketMismatch then
+        reason = "damage across routing buckets"
+        vtype = "impossible_distance"
     elseif CloxinConfig.enableDamageDistanceCheck and damageDistanceImpossible(sender, data) then
         local dist = CloxinChecks.distance(
             GetEntityCoords(GetPlayerPed(sender)),
             GetEntityCoords(NetworkGetEntityFromNetworkId(tonumber(data.hitGlobalId))))
-        reason = ("impossible damage distance %.0f m over limit %.0f m"):format(dist, CloxinConfig.maxDamageDistance or 1000)
+        local effectiveCap = perWeaponDistanceCaps[tonumber(data.weaponType)] or CloxinConfig.maxDamageDistance or 1000
+        reason = ("impossible damage distance %.0f m over limit %.0f m"):format(dist, effectiveCap)
         vtype = "impossible_distance"
     elseif data.overrideDefaultDamage then
         local dmg = tonumber(data.weaponDamage)
@@ -606,7 +632,7 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
     end
     if not reason then
         recordVehicleDamage(data)
-        local victimId = victimPlayerId(data)
+        -- victimId computed above
         if victimId then
             local log = damageTakenLog[victimId] or {}
             log[#log + 1] = GetGameTimer()
@@ -792,6 +818,9 @@ for _, name in ipairs(CloxinConfig.blacklistedPedModels or {}) do
 end
 for name, cap in pairs(CloxinConfig.maxWeaponDamageByWeapon or {}) do
     perWeaponDamageCaps[joaat(name)] = tonumber(cap)
+end
+for name, cap in pairs(CloxinConfig.maxDamageDistanceByWeapon or {}) do
+    perWeaponDistanceCaps[joaat(name)] = tonumber(cap)
 end
 print(("[CloxinAntiCheat] loaded: bans=%d banned_weapons=%d kick=%d ban=%d auto_ban=%s profile=%s blocked_explosions=%d blacklisted_peds=%d"):format(
     #bans, #CloxinConfig.bannedWeapons, CloxinConfig.kickThreshold, CloxinConfig.banThreshold, tostring(CloxinConfig.enableAutoBan), tostring(CloxinConfig.profile), #(CloxinConfig.blockedExplosionTypes or {}), #(CloxinConfig.blacklistedPedModels or {})))

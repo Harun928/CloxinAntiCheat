@@ -61,7 +61,8 @@ on the server and scored:
 | `snap_suspect` | repeated extreme heading snaps between consecutive damage events (opt-in heuristic) | 5 |
 | `vehicle_godmode_suspect` | many damage events targeted at the player's vehicle while its health never drops (opt-in) | 10 |
 | `rapid_fire` | damage events over `maxDamageEventsPerSecond` in a fixed 1s window (event canceled) | 10 |
-| `impossible_distance` | claimed damage from beyond `maxDamageDistance` (attacker and victim positions read server-side at event time, event canceled) | 10 |
+| `impossible_distance` | claimed damage from beyond `maxDamageDistance` (per-weapon caps override the global) or across routing buckets (attacker and victim positions read server-side at event time, event canceled) | 10 |
+| `dead_attacker` | damage claimed while the attacker's ped health is 0 (event canceled) | 10 |
 | `godmode_suspect` | many damage events targeted at a player while their health+armour never drops between samples (opt-in) | 10 |
 | `noclip_suspect` | sustained upward vertical speed on foot over consecutive samples | 10 |
 | `invincible_flag` | server-side player invincible flag set (opt-in; spawn protection also sets this) | 15 |

@@ -39,6 +39,8 @@ function GetEntityHealth(handle) return handle == 888 and mockVehicleHealth or m
 function GetPedArmour(ped) return mockArmour end
 function GetSelectedPedWeapon(ped) return mockWeapon end
 function GetEntityModel(ped) return mockPedModel end
+local mockBuckets = {}
+function GetPlayerRoutingBucket(src) return mockBuckets[tonumber(src)] or 0 end
 function GetPlayerInvincible(src) return mockInvincible end
 function GetEntityHeading(ped) return mockHeading end
 function GetEntityType(handle) return handle == 999 and 1 or 2 end
@@ -79,6 +81,7 @@ CloxinConfig.bannedWeapons = { "WEAPON_TEST" }
 CloxinConfig.blockedExplosionTypes = { 5 }
 CloxinConfig.blacklistedPedModels = { "PED_TEST" }
 CloxinConfig.maxWeaponDamageByWeapon = { WEAPON_CAP_TEST = 40.0 }
+CloxinConfig.maxDamageDistanceByWeapon = { WEAPON_CAP_TEST = 100.0 }
 CloxinConfig.blockedResourceStartPatterns = { "evil" }
 CloxinConfig.enableAimbotHeuristic = false
 dofile("CloxinAntiCheat/shared/checks.lua")
@@ -279,5 +282,20 @@ for i = 1, 11 do
     handlers["explosionEvent"](1, { explosionType = 9, damageScale = 1.0 })
 end
 assertEq(score(), 225, "explosion flood over the 1s rate limit adds 10")
+
+mockVictimCoords.x = mockCoords.x + 150
+handlers["weaponDamageEvent"](1, { weaponType = 888, weaponDamage = 10, hitGlobalId = 555 })
+assertEq(score(), 235, "per-weapon distance cap exceeded adds impossible_distance")
+
+mockHealth = 0
+handlers["weaponDamageEvent"](1, { weaponType = 999, weaponDamage = 10 })
+assertEq(score(), 245, "damage from dead ped adds dead_attacker")
+
+mockHealth = 150
+mockVictimCoords.x = mockCoords.x
+mockBuckets[1] = 1
+handlers["weaponDamageEvent"](2, { weaponType = 999, weaponDamage = 10, hitGlobalId = 555 })
+assertEq(score(), 245, "cross-bucket damage does not score the victim")
+assertEq(exportFns.GetViolationScore(2), 10, "cross-bucket damage adds impossible_distance to the attacker")
 
 print("MOCK_FIVEM_TESTS_OK")
