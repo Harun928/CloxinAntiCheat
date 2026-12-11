@@ -68,6 +68,7 @@ CloxinConfig.blockedExplosionTypes = { 5 }
 CloxinConfig.blacklistedPedModels = { "PED_TEST" }
 CloxinConfig.maxWeaponDamageByWeapon = { WEAPON_CAP_TEST = 40.0 }
 CloxinConfig.blockedResourceStartPatterns = { "evil" }
+CloxinConfig.enableAimbotHeuristic = false
 dofile("CloxinAntiCheat/shared/checks.lua")
 dofile("CloxinAntiCheat/server/secrets.lua")
 dofile("CloxinAntiCheat/server/main.lua")
@@ -201,5 +202,11 @@ local cancelsBeforeBlock = cancelCalls
 handlers["onResourceStarting"]("evil-menu")
 assertTrue(cancelCalls > cancelsBeforeBlock, "blocked resource start is canceled")
 assertEq(score(), 135, "resource start block does not score a player")
+
+CloxinConfig.enableAimbotHeuristic = true
+for i = 1, 20 do
+    handlers["weaponDamageEvent"](1, { weaponType = 999, weaponDamage = 10, willKill = true, hitComponent = 31086 })
+end
+assertEq(score(), 140, "20 headshot kills in window adds aimbot suspicion")
 
 print("MOCK_FIVEM_TESTS_OK")

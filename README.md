@@ -56,6 +56,7 @@ on the server and scored:
 | `banned_weapon` (damage) | damage dealt with a banned weapon (`weaponDamageEvent` canceled) | 15 |
 | `damage_anomaly` | `weaponDamage` over the global or per-weapon cap (`maxWeaponDamageByWeapon`, event canceled) | 10 |
 | `give_weapon` | client-originated `giveWeaponEvent` while `blockClientGiveWeapon` is on (canceled) | 10 |
+| `aimbot_suspect` | headshot ratio/count over the window crosses configured suspicion thresholds (opt-in heuristic) | 5 |
 
 Scoring, not instant punishment: the same violation type scores at most
 once per `violationCooldownMs`, scores accumulate, and at `kickThreshold`
@@ -123,6 +124,10 @@ have watched its FLAG lines for a while.
   attributes creations via the event source and can false-positive on
   busy scripts. Enable it only after staging, with a window limit your
   heaviest legitimate spawner stays under.
+- The aimbot heuristic is **off by default** and statistical only: it
+  needs many headshot kills inside one window at a high ratio before it
+  scores, and skilled players can cross loose thresholds. Treat it as a
+  review flag (console/Discord), never as proof on its own.
 - Vehicle-class speed caps are intentionally not implemented:
   `GetVehicleClass` is a client-only native, so the server only has the
   global vehicle cap plus the teleport threshold.

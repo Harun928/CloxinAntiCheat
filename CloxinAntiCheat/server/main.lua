@@ -13,6 +13,7 @@ local perWeaponDamageCaps = {}
 local entityCreateLog = {}
 local lastReportAt = {}
 local lastScreenshotAt = {}
+local aimbotLog = {}
 
 local function saveBans()
     local ok, err = pcall(function()
@@ -262,6 +263,7 @@ AddEventHandler("playerDropped", function(reason)
     entityCreateLog[playerId] = nil
     lastReportAt[playerId] = nil
     lastScreenshotAt[playerId] = nil
+    aimbotLog[playerId] = nil
     for key in pairs(lastViolationAt) do
         if string.find(key, "^" .. tostring(playerId) .. ":", 1, false) then
             lastViolationAt[key] = nil
@@ -351,6 +353,33 @@ AddEventHandler("explosionEvent", function(sender, ev)
     end
 end)
 
+local function trackAimbot(playerId, data)
+    if not data.willKill then
+        return
+    end
+    local now = GetGameTimer()
+    local window = CloxinConfig.aimbotWindowMs or 60000
+    local kept = {}
+    for _, e in ipairs(aimbotLog[playerId] or {}) do
+        if now - e.time < window then
+            kept[#kept + 1] = e
+        end
+    end
+    kept[#kept + 1] = { time = now, head = tonumber(data.hitComponent) == (CloxinConfig.headBoneId or 31086) }
+    aimbotLog[playerId] = kept
+    local heads = 0
+    for _, e in ipairs(kept) do
+        if e.head then
+            heads = heads + 1
+        end
+    end
+    local minHeads = CloxinConfig.aimbotMinHeadshots or 20
+    local minRatio = CloxinConfig.aimbotHeadshotRatio or 0.8
+    if heads >= minHeads and #kept > 0 and (heads / #kept) >= minRatio then
+        addScore(playerId, "aimbot_suspect", ("headshots=%d kills=%d window=%dms"):format(heads, #kept, window))
+    end
+end
+
 -- weaponDamageEvent: OneSync parsed event, handler(sender, data), cancelable.
 -- data.weaponType is the weapon hash, data.weaponDamage the claimed damage.
 AddEventHandler("weaponDamageEvent", function(sender, data)
@@ -367,6 +396,12 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
         local over, cap = CloxinChecks.weaponDamageExceeded(data.weaponType, dmg, CloxinConfig.maxWeaponDamage or 0, perWeaponDamageCaps)
         if over then
             reason = ("weaponDamage %.1f over limit %.1f"):format(dmg, cap)
+        end
+    end
+    if not reason and CloxinConfig.enableAimbotHeuristic then
+        local aimPlayer = tonumber(sender)
+        if aimPlayer and aimPlayer ~= 0 then
+            trackAimbot(aimPlayer, data)
         end
     end
     if reason then

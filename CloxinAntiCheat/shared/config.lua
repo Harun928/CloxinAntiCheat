@@ -37,6 +37,14 @@ CloxinConfig = {
     blockedResourceStartPatterns = {},
     -- Cancel client-originated giveWeaponEvent attempts (opt-in).
     blockClientGiveWeapon = false,
+    -- Statistical aimbot suspicion from weaponDamageEvent headshots.
+    -- Opt-in only: skilled players exist, so this scores slowly and
+    -- should be log-reviewed before any automatic action is trusted.
+    enableAimbotHeuristic = false,
+    aimbotWindowMs = 60000,
+    aimbotMinHeadshots = 20,
+    aimbotHeadshotRatio = 0.8,
+    headBoneId = 31086,
     -- Optional screenshot evidence via screenshot-basic (server export)
     -- when a violation reaches the kick threshold. Per-player cooldown applies.
     enableScreenshotEvidence = false,
@@ -78,6 +86,7 @@ CloxinConfig = {
         blacklisted_ped = 10,
         damage_anomaly = 10,
         give_weapon = 10,
+        aimbot_suspect = 5,
     },
     kickThreshold = 30,
     banThreshold = 60,
