@@ -275,4 +275,9 @@ end
 scan()
 assertEq(score(), 215, "undamaged vehicle after 10 targeted hits adds vehicle_godmode_suspect")
 
+for i = 1, 11 do
+    handlers["explosionEvent"](1, { explosionType = 9, damageScale = 1.0 })
+end
+assertEq(score(), 225, "explosion flood over the 1s rate limit adds 10")
+
 print("MOCK_FIVEM_TESTS_OK")

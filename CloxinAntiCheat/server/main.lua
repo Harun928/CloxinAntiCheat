@@ -19,6 +19,7 @@ local snapLog = {}
 local damageRateWindows = {}
 local damageTakenLog = {}
 local vehicleDamageLog = {}
+local explosionRateWindows = {}
 
 local function saveBans()
     local ok, err = pcall(function()
@@ -320,6 +321,7 @@ AddEventHandler("playerDropped", function(reason)
     snapLog[playerId] = nil
     damageRateWindows[playerId] = nil
     damageTakenLog[playerId] = nil
+    explosionRateWindows[playerId] = nil
     for key in pairs(lastViolationAt) do
         if string.find(key, "^" .. tostring(playerId) .. ":", 1, false) then
             lastViolationAt[key] = nil
@@ -384,15 +386,36 @@ AddEventHandler("entityCreating", function(entity)
     end
 end)
 
+local function trackExplosionRate(playerId)
+    local now = GetGameTimer()
+    local window = explosionRateWindows[playerId]
+    if not window or (now - window.start) >= 1000 then
+        window = { start = now, count = 0 }
+        explosionRateWindows[playerId] = window
+    end
+    window.count = window.count + 1
+    return window.count > (CloxinConfig.maxExplosionsPerSecond or 10)
+end
+
 -- explosionEvent: OneSync parsed game event, handler(sender, ev) with
 -- ev.explosionType / ev.damageScale / ev.posX... Cancelable server-side.
 AddEventHandler("explosionEvent", function(sender, ev)
     if type(ev) ~= "table" then
         return
     end
+    local rateExceeded = false
+    if CloxinConfig.enableExplosionRateCheck then
+        local ratePlayer = tonumber(sender)
+        if ratePlayer and ratePlayer ~= 0 then
+            rateExceeded = trackExplosionRate(ratePlayer)
+        end
+    end
     local reason = nil
+    if rateExceeded then
+        reason = "explosion rate over limit"
+    end
     local exType = tonumber(ev.explosionType)
-    if exType and blockedExplosionSet[exType] then
+    if not reason and exType and blockedExplosionSet[exType] then
         reason = "blocked explosion type " .. tostring(exType)
     end
     local scaleLimit = CloxinConfig.maxExplosionDamageScale or 0
@@ -404,7 +427,7 @@ AddEventHandler("explosionEvent", function(sender, ev)
         CancelEvent()
         local playerId = tonumber(sender)
         if playerId and playerId ~= 0 then
-            addScore(playerId, "explosion_abuse", reason)
+            addScore(playerId, rateExceeded and "explosion_spam" or "explosion_abuse", reason)
         end
     end
 end)

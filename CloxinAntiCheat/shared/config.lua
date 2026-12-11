@@ -31,6 +31,8 @@ CloxinConfig = {
     -- Explosion blocking by type id (0=grenade, 4=rocket, 5=tank shell, ...):
     blockedExplosionTypes = {},
     maxExplosionDamageScale = 0,
+    enableExplosionRateCheck = true,
+    maxExplosionsPerSecond = 10,
 
     -- Ped model names that are never legitimately used by players here:
     blacklistedPedModels = {},
@@ -115,6 +117,7 @@ CloxinConfig = {
         suspicious_resource = 15,
         entity_spam = 10,
         explosion_abuse = 10,
+        explosion_spam = 10,
         blacklisted_ped = 10,
         damage_anomaly = 10,
         give_weapon = 10,
