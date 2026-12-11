@@ -78,4 +78,7 @@ assertTrue(not CloxinChecks.isRateLimited(nil, 1000, 1000), "no previous call is
 assertTrue(CloxinChecks.isRateLimited(1000, 1500, 1000), "within cooldown is limited")
 assertTrue(not CloxinChecks.isRateLimited(1000, 2000, 1000), "at cooldown boundary is allowed")
 
+local schemaWarnings = CloxinChecks.validateConfig({ sampleIntervalMs = 2000, kickThreshold = 30, banThreshold = 60, maxDamageDistance = 1000, scoreDecayPerMinute = 1, schemaVersion = 99 })
+assertTrue(#schemaWarnings >= 1 and string.find(schemaWarnings[1], "schemaVersion", 1, true) ~= nil, "unsupported schema warns")
+
 print("ALL_LUA_TESTS_OK")

@@ -139,6 +139,9 @@ function CloxinChecks.validateConfig(cfg)
     if (cfg.scoreDecayPerMinute or 0) < 0 then
         warnings[#warnings + 1] = "scoreDecayPerMinute is negative"
     end
+    if cfg.schemaVersion ~= nil and cfg.schemaVersion ~= 1 then
+        warnings[#warnings + 1] = "unsupported config schemaVersion " .. tostring(cfg.schemaVersion) .. " (expected 1)"
+    end
     return warnings
 end
 

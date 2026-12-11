@@ -210,6 +210,15 @@ automatically on busy servers (x2 above 25 players, x3 above 50).
   are saved through its server export (path logged in console). Console
   FLAG lines are always written regardless.
 
+## Documentation
+
+- [CHANGELOG.md](CHANGELOG.md) - every release at a glance
+- [docs/TUNING.md](docs/TUNING.md) - staging order, false-positive table, rollback
+- [examples/server.cfg.example](examples/server.cfg.example) - server.cfg additions
+
+Config schema is **v1** (`schemaVersion` in `shared/config.lua`); startup
+validation warns on unsupported schema versions and invalid thresholds.
+
 ## Development
 
 Pure check helpers in `shared/checks.lua` are unit-tested outside FiveM:

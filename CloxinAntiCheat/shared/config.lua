@@ -2,6 +2,9 @@ CloxinConfig = {
     -- Tuning preset: "relaxed" | "standard" | "strict" (see shared/presets.lua).
     -- Applied at startup over the values below; unknown names keep these values.
     profile = "standard",
+    -- Config schema version. validateConfig warns when this is present
+    -- but unsupported; absent means a legacy (pre-v10) config, defaults apply.
+    schemaVersion = 1,
     -- Sampling and sanity bounds (GTA ped health is 100..200 alive, armour 0..100).
     sampleIntervalMs = 2000,
     maxHealth = 200,

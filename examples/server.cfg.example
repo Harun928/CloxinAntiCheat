@@ -1,0 +1,14 @@
+# CloxinAntiCheat - server.cfg additions (adjust to your setup)
+
+ensure CloxinAntiCheat
+
+# Admin ACE for cloxinstatus/cloxinscan/cloxinban/cloxinunban/cloxinreport/cloxinexportlogs/cloxinreload:
+add_ace group.admin cloxinanticheat.admin allow
+add_principal identifier.license:YOUR_LICENSE_HERE group.admin
+
+# Recommended: stop clients freely creating networked entities.
+# Only enable once your own scripts spawn vehicles/objects server-side.
+set sv_entityLockdown relaxed
+
+# Optional screenshot evidence (only if you enable it in shared/config.lua):
+# ensure screenshot-basic
