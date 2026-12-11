@@ -92,3 +92,12 @@ function CloxinChecks.isImpossibleDistance(attackerPos, victimPos, maxDistance)
     end
     return CloxinChecks.distance(attackerPos, victimPos) > maxDistance
 end
+
+
+function CloxinChecks.verticalSpeed(prevPos, prevMs, pos, nowMs)
+    local dt = (nowMs - prevMs) / 1000.0
+    if dt <= 0 then
+        return 0.0
+    end
+    return ((pos.z or 0) - (prevPos.z or 0)) / dt
+end

@@ -60,6 +60,8 @@ on the server and scored:
 | `rapid_fire` | damage events over `maxDamageEventsPerSecond` in a fixed 1s window (event canceled) | 10 |
 | `impossible_distance` | claimed damage from beyond `maxDamageDistance` (attacker and victim positions read server-side at event time, event canceled) | 10 |
 | `godmode_suspect` | many damage events targeted at a player while their health+armour never drops between samples (opt-in) | 10 |
+| `noclip_suspect` | sustained upward vertical speed on foot over consecutive samples | 10 |
+| `invincible_flag` | server-side player invincible flag set (opt-in; spawn protection also sets this) | 15 |
 
 Scoring, not instant punishment: the same violation type scores at most
 once per `violationCooldownMs`, scores accumulate, and at `kickThreshold`
@@ -137,6 +139,11 @@ have watched its FLAG lines for a while.
   player's health+armour actually dropped. Spawn protection, healing and
   other resources canceling damage can imitate it, so review before
   trusting thresholds.
+- The invincible-flag check is **off by default**: spawn protection,
+  tutorials and admin states legitimately set player invincibility.
+  The noclip streak uses MarkTrustedTeleport-friendly sampling: have
+  elevator/teleport resources call the export so legitimate movement
+  does not start a streak.
 - Vehicle-class speed caps are intentionally not implemented:
   `GetVehicleClass` is a client-only native, so the server only has the
   global vehicle cap plus the teleport threshold.

@@ -198,6 +198,9 @@ local function samplePlayer(playerId)
     if CloxinChecks.isBannedWeapon(weapon, bannedWeaponSet) then
         addScore(playerId, "banned_weapon", "weapon=" .. tostring(weapon))
     end
+    if cfg.enableInvincibleCheck and type(GetPlayerInvincible) == "function" and GetPlayerInvincible(tostring(playerId)) then
+        addScore(playerId, "invincible_flag", "GetPlayerInvincible returned true")
+    end
     if GetEntityModel then
         local pedModel = GetEntityModel(ped)
         if blacklistedPedSet[pedModel] then
@@ -206,6 +209,7 @@ local function samplePlayer(playerId)
     end
 
     local decayAt = now
+    local verticalStreak = 0
     if prev then
         local dt = math.max(now - prev.time, 1)
         decayAt = prev.decayAt or prev.time
@@ -236,6 +240,16 @@ local function samplePlayer(playerId)
             addScore(playerId, "sudden_heal", ("health %s->%s in %dms"):format(tostring(prev.health), tostring(health), dt))
         end
         local inVehicle = (GetVehiclePedIsIn and GetVehiclePedIsIn(ped, false) or 0) ~= 0
+        local vSpeed = CloxinChecks.verticalSpeed(prev.pos, prev.time, pos, now)
+        verticalStreak = prev.verticalStreak or 0
+        if cfg.enableNoclipCheck and not inVehicle and vSpeed > (cfg.maxVerticalSpeed or 20) then
+            verticalStreak = verticalStreak + 1
+            if verticalStreak >= (cfg.noclipMinConsecutiveSamples or 3) then
+                addScore(playerId, "noclip_suspect", ("verticalSpeed=%.1f streak=%d"):format(vSpeed, verticalStreak))
+            end
+        else
+            verticalStreak = 0
+        end
         local maxSpeed = inVehicle and cfg.maxVehicleSpeed or cfg.maxOnFootSpeed
         local isTele, speed = CloxinChecks.isTeleport(prev.pos, prev.time, pos, now, cfg.teleportSpeed)
         if isTele then
@@ -245,7 +259,7 @@ local function samplePlayer(playerId)
         end
     end
 
-    states[playerId] = { pos = pos, time = now, health = health, armour = armour, decayAt = decayAt }
+    states[playerId] = { pos = pos, time = now, health = health, armour = armour, decayAt = decayAt, verticalStreak = verticalStreak }
 end
 
 AddEventHandler("playerConnecting", function(playerName, setKickReason, deferrals)

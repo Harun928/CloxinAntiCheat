@@ -59,4 +59,7 @@ assertTrue(not CloxinChecks.weaponDamageExceeded(888, nil, 30, {}), "missing dam
 assertTrue(not CloxinChecks.isImpossibleDistance({ x = 0, y = 0, z = 0 }, { x = 900, y = 0, z = 0 }, 1000), "900m claim within limit")
 assertTrue(CloxinChecks.isImpossibleDistance({ x = 0, y = 0, z = 0 }, { x = 1500, y = 0, z = 0 }, 1000), "1500m claim impossible")
 
+assertEq(CloxinChecks.verticalSpeed({ x = 0, y = 0, z = 0 }, 0, { x = 0, y = 0, z = 100 }, 2000), 50.0, "vertical speed up")
+assertEq(CloxinChecks.verticalSpeed({ x = 0, y = 0, z = 100 }, 0, { x = 0, y = 0, z = 50 }, 2000), -25.0, "vertical speed falling")
+
 print("ALL_LUA_TESTS_OK")

@@ -10,6 +10,7 @@ local mockHealth = 150
 local mockArmour = 50
 local mockWeapon = 1
 local mockPedModel = 111
+local mockInvincible = false
 local mockVehicle = 0
 local dropCalls = {}
 local savedFiles = {}
@@ -36,6 +37,7 @@ function GetEntityHealth(ped) return mockHealth end
 function GetPedArmour(ped) return mockArmour end
 function GetSelectedPedWeapon(ped) return mockWeapon end
 function GetEntityModel(ped) return mockPedModel end
+function GetPlayerInvincible(src) return mockInvincible end
 function GetEntityType(handle) return handle == 999 and 1 or 2 end
 function NetworkGetEntityOwner(handle) return handle == 999 and 1 or 0 end
 function GetVehiclePedIsIn(ped, last) return mockVehicle end
@@ -234,5 +236,18 @@ end
 advance(2000)
 scan()
 assertEq(score(), 170, "undamaged after 10 targeted damage events adds godmode_suspect")
+
+for i = 1, 3 do
+    mockCoords.z = mockCoords.z + 100
+    advance(2000)
+    scan()
+end
+assertEq(score(), 185, "sustained vertical flight adds speed once, then noclip_suspect")
+
+CloxinConfig.enableInvincibleCheck = true
+mockInvincible = true
+advance(2000)
+scan()
+assertEq(score(), 200, "server invincible flag adds 15")
 
 print("MOCK_FIVEM_TESTS_OK")

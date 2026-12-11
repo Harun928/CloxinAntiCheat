@@ -14,6 +14,13 @@ CloxinConfig = {
     maxOnFootSpeed = 25,
     maxVehicleSpeed = 95,
     teleportSpeed = 400,
+    -- Sustained upward vertical speed on foot (noclip/fly style movement):
+    enableNoclipCheck = true,
+    maxVerticalSpeed = 20,
+    noclipMinConsecutiveSamples = 3,
+    -- Server-side player-invincible flag (GetPlayerInvincible). Opt-in:
+    -- spawn protection and admin states legitimately set this.
+    enableInvincibleCheck = false,
 
     -- Entity-creation flood protection (opt-in: enable only after staging,
     -- creation attribution relies on the event source being the creator):
@@ -102,6 +109,8 @@ CloxinConfig = {
         rapid_fire = 10,
         impossible_distance = 10,
         godmode_suspect = 10,
+        noclip_suspect = 10,
+        invincible_flag = 15,
     },
     kickThreshold = 30,
     banThreshold = 60,
