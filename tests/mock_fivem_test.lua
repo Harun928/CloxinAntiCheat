@@ -32,6 +32,8 @@ function GetSelectedPedWeapon(ped) return mockWeapon end
 function GetVehiclePedIsIn(ped, last) return mockVehicle end
 function IsPlayerAceAllowed(src, ace) return true end
 function DropPlayer(id, reason) dropCalls[#dropCalls + 1] = { id = id, reason = reason } end
+local webhookCalls = {}
+function PerformHttpRequest(url, cb, method, data, headers) webhookCalls[#webhookCalls + 1] = { url = url, method = method, data = data } end
 function GetGameTimer() return mockNow end
 function CreateThread(fn) _G.__threadFn = fn end
 function Wait(ms) end
@@ -51,6 +53,7 @@ end
 dofile("CloxinAntiCheat/shared/config.lua")
 CloxinConfig.bannedWeapons = { "WEAPON_TEST" }
 dofile("CloxinAntiCheat/shared/checks.lua")
+dofile("CloxinAntiCheat/server/secrets.lua")
 dofile("CloxinAntiCheat/server/main.lua")
 
 local function scan() commands["cloxinscan"](0, {}) end
@@ -112,5 +115,22 @@ commands["cloxinunban"](0, { "license:abc" })
 deferralDone = "__unset__"
 handlers["playerConnecting"]("Tester", function() end, deferrals)
 assertTrue(deferralDone == nil, "unbanned player allowed at connecting")
+
+CloxinServerSecrets.discordWebhookUrl = "https://discord.test/hook"
+mockCoords.x = mockCoords.x + 5000
+advance(2000)
+scan()
+assertEq(score(), 65, "teleport after webhook setup scores 10 more")
+assertTrue(#webhookCalls >= 1 and webhookCalls[#webhookCalls].url == "https://discord.test/hook", "discord webhook called on violation")
+
+CloxinServerSecrets.exemptIdentifiers = { "license:abc" }
+mockCoords.x = mockCoords.x + 1000
+advance(10000)
+scan()
+assertEq(score(), 65, "exempt identifier is not scored")
+
+advance(600000)
+scan()
+assertEq(score(), 55, "score decays by 10 over ten clean minutes")
 
 print("MOCK_FIVEM_TESTS_OK")

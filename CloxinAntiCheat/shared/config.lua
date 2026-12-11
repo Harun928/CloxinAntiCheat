@@ -32,6 +32,8 @@ CloxinConfig = {
 
     -- Scoring: each violation type can score at most once per cooldown window.
     violationCooldownMs = 10000,
+    -- Violation scores decay by this many points per minute of clean time.
+    scoreDecayPerMinute = 1,
     weights = {
         invalid_health = 10,
         invalid_armour = 10,

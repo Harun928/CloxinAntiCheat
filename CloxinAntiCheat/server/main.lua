@@ -49,6 +49,41 @@ local function findBan(playerId)
     return nil
 end
 
+local function isExempt(playerId)
+    local secrets = CloxinServerSecrets or {}
+    local list = secrets.exemptIdentifiers or {}
+    if #list == 0 then
+        return false
+    end
+    local ids = identifierSet(playerId)
+    for _, ident in ipairs(list) do
+        if ids[ident] then
+            return true
+        end
+    end
+    return false
+end
+
+local function sendWebhook(playerId, violationType, points, details, total)
+    local secrets = CloxinServerSecrets or {}
+    local url = secrets.discordWebhookUrl
+    if not url or url == "" or type(PerformHttpRequest) ~= "function" then
+        return
+    end
+    local payload = {
+        username = "CloxinAntiCheat",
+        embeds = {
+            {
+                title = "Violation flagged",
+                description = ("Player %s (%s) +%d points, score now %d. %s"):format(
+                    tostring(playerId), tostring(GetPlayerName(playerId)), points, total, tostring(details or "")),
+                color = 16711680,
+            },
+        },
+    }
+    pcall(PerformHttpRequest, url, function() end, "POST", json.encode(payload), { ["Content-Type"] = "application/json" })
+end
+
 local banPlayer
 banPlayer = function(targetId, reason, bannedBy)
     targetId = tonumber(targetId)
@@ -73,6 +108,9 @@ banPlayer = function(targetId, reason, bannedBy)
 end
 
 local function addScore(playerId, violationType, details)
+    if isExempt(playerId) then
+        return false
+    end
     local cfg = CloxinConfig
     local now = GetGameTimer()
     local key = tostring(playerId) .. ":" .. violationType
@@ -84,6 +122,7 @@ local function addScore(playerId, violationType, details)
     scores[playerId] = (scores[playerId] or 0) + points
     print(("[CloxinAntiCheat] FLAG player=%s (%s) type=%s +%d score=%d %s"):format(
         tostring(playerId), tostring(GetPlayerName(playerId)), violationType, points, scores[playerId], tostring(details or "")))
+    sendWebhook(playerId, violationType, points, details, scores[playerId])
     if scores[playerId] >= cfg.banThreshold and cfg.enableAutoBan then
         banPlayer(playerId, "auto ban: score " .. tostring(scores[playerId]) .. " (" .. violationType .. ")", "CloxinAntiCheat")
     elseif scores[playerId] >= cfg.kickThreshold then
@@ -117,8 +156,18 @@ local function samplePlayer(playerId)
         addScore(playerId, "banned_weapon", "weapon=" .. tostring(weapon))
     end
 
+    local decayAt = now
     if prev then
         local dt = math.max(now - prev.time, 1)
+        decayAt = prev.decayAt or prev.time
+        local decayRate = cfg.scoreDecayPerMinute or 0
+        if decayRate > 0 and scores[playerId] then
+            local whole = math.floor(((now - decayAt) / 60000) * decayRate)
+            if whole > 0 then
+                scores[playerId] = math.max(0, scores[playerId] - whole)
+                decayAt = decayAt + (whole / decayRate) * 60000
+            end
+        end
         local healthInBounds = health >= 0 and health <= cfg.maxHealth
         if healthInBounds and CloxinChecks.isSuddenHeal(prev.health, health, dt, cfg.maxHealPerSecond, cfg.healTolerance) then
             addScore(playerId, "sudden_heal", ("health %s->%s in %dms"):format(tostring(prev.health), tostring(health), dt))
@@ -133,7 +182,7 @@ local function samplePlayer(playerId)
         end
     end
 
-    states[playerId] = { pos = pos, time = now, health = health }
+    states[playerId] = { pos = pos, time = now, health = health, decayAt = decayAt }
 end
 
 AddEventHandler("playerConnecting", function(playerName, setKickReason, deferrals)

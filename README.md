@@ -90,6 +90,17 @@ the raw config values. Start `relaxed` on a busy framework-heavy server,
 `standard` as the default, and treat `strict` as staging-only until you
 have watched its FLAG lines for a while.
 
+### Score decay, exemptions and Discord alerts
+
+- Scores decay over clean time (`scoreDecayPerMinute`, default 1) instead of
+  haunting a player forever after one borderline sample.
+- Put trusted staff identifiers in `exemptIdentifiers` in
+  `server/secrets.lua` (server-only file, never streamed to clients) to
+  exempt them from scoring entirely.
+- Set `discordWebhookUrl` in the same server-only file to get an embed per
+  scored violation. Leave it empty to disable. Never move these secrets
+  into `shared/config.lua`, which is sent to clients.
+
 ## Tuning / false positives (read this)
 
 - Framework teleports, revive/heal items, admin teleports and modded
