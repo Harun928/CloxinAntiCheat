@@ -64,6 +64,14 @@ CloxinConfig = {
     aimbotMinHeadshots = 20,
     aimbotHeadshotRatio = 0.8,
     headBoneId = 31086,
+    -- Heading-snap suspicion: repeated extreme heading jumps between
+    -- consecutive damage events. Opt-in and statistical (silent aim
+    -- does not rotate the ped, so this only catches snap-style aimbots).
+    enableSnapHeuristic = false,
+    snapIntervalMs = 100,
+    snapAngleDeg = 150,
+    snapCountWindowMs = 60000,
+    snapMinCount = 10,
     -- Optional screenshot evidence via screenshot-basic (server export)
     -- when a violation reaches the kick threshold. Per-player cooldown applies.
     enableScreenshotEvidence = false,
@@ -111,6 +119,7 @@ CloxinConfig = {
         godmode_suspect = 10,
         noclip_suspect = 10,
         invincible_flag = 15,
+        snap_suspect = 5,
     },
     kickThreshold = 30,
     banThreshold = 60,

@@ -57,6 +57,7 @@ on the server and scored:
 | `damage_anomaly` | `weaponDamage` over the global or per-weapon cap (`maxWeaponDamageByWeapon`) when the client sends `overrideDefaultDamage` (event canceled) | 10 |
 | `give_weapon` | client-originated `giveWeaponEvent` while `blockClientGiveWeapon` is on (canceled) | 10 |
 | `aimbot_suspect` | headshot ratio/count over the window crosses configured suspicion thresholds (opt-in heuristic) | 5 |
+| `snap_suspect` | repeated extreme heading snaps between consecutive damage events (opt-in heuristic) | 5 |
 | `rapid_fire` | damage events over `maxDamageEventsPerSecond` in a fixed 1s window (event canceled) | 10 |
 | `impossible_distance` | claimed damage from beyond `maxDamageDistance` (attacker and victim positions read server-side at event time, event canceled) | 10 |
 | `godmode_suspect` | many damage events targeted at a player while their health+armour never drops between samples (opt-in) | 10 |
@@ -129,7 +130,7 @@ have watched its FLAG lines for a while.
   attributes creations via the event source and can false-positive on
   busy scripts. Enable it only after staging, with a window limit your
   heaviest legitimate spawner stays under.
-- The aimbot heuristic is **off by default** and statistical only: it
+- The aimbot and heading-snap heuristics are **off by default** and statistical only: it
   needs many headshot kills inside one window at a high ratio before it
   scores, and skilled players can cross loose thresholds. Treat it as a
   review flag (console/Discord), never as proof on its own.

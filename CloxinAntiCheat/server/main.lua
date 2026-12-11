@@ -14,6 +14,8 @@ local entityCreateLog = {}
 local lastReportAt = {}
 local lastScreenshotAt = {}
 local aimbotLog = {}
+local snapPrev = {}
+local snapLog = {}
 local damageRateWindows = {}
 local damageTakenLog = {}
 
@@ -294,6 +296,8 @@ AddEventHandler("playerDropped", function(reason)
     lastReportAt[playerId] = nil
     lastScreenshotAt[playerId] = nil
     aimbotLog[playerId] = nil
+    snapPrev[playerId] = nil
+    snapLog[playerId] = nil
     damageRateWindows[playerId] = nil
     damageTakenLog[playerId] = nil
     for key in pairs(lastViolationAt) do
@@ -384,6 +388,39 @@ AddEventHandler("explosionEvent", function(sender, ev)
         end
     end
 end)
+
+local function trackSnap(playerId, data)
+    if type(GetEntityHeading) ~= "function" then
+        return
+    end
+    local ped = GetPlayerPed(playerId)
+    if not ped or ped == 0 then
+        return
+    end
+    local now = GetGameTimer()
+    local heading = GetEntityHeading(ped)
+    local prev = snapPrev[playerId]
+    snapPrev[playerId] = { time = now, heading = heading }
+    if not prev then
+        return
+    end
+    local interval = CloxinConfig.snapIntervalMs or 100
+    if not CloxinChecks.isSnap(prev.heading, heading, now - prev.time, interval, CloxinConfig.snapAngleDeg or 150) then
+        return
+    end
+    local window = CloxinConfig.snapCountWindowMs or 60000
+    local kept = {}
+    for _, ts in ipairs(snapLog[playerId] or {}) do
+        if now - ts < window then
+            kept[#kept + 1] = ts
+        end
+    end
+    kept[#kept + 1] = now
+    snapLog[playerId] = kept
+    if #kept >= (CloxinConfig.snapMinCount or 10) then
+        addScore(playerId, "snap_suspect", ("heading snaps=%d window=%dms"):format(#kept, window))
+    end
+end
 
 local function trackAimbot(playerId, data)
     if not data.willKill then
@@ -504,6 +541,12 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
             local log = damageTakenLog[victimId] or {}
             log[#log + 1] = GetGameTimer()
             damageTakenLog[victimId] = log
+        end
+    end
+    if not reason and CloxinConfig.enableSnapHeuristic then
+        local snapPlayer = tonumber(sender)
+        if snapPlayer and snapPlayer ~= 0 then
+            trackSnap(snapPlayer, data)
         end
     end
     if not reason and CloxinConfig.enableAimbotHeuristic then

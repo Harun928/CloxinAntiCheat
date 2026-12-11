@@ -11,6 +11,7 @@ local mockArmour = 50
 local mockWeapon = 1
 local mockPedModel = 111
 local mockInvincible = false
+local mockHeading = 0
 local mockVehicle = 0
 local dropCalls = {}
 local savedFiles = {}
@@ -38,6 +39,7 @@ function GetPedArmour(ped) return mockArmour end
 function GetSelectedPedWeapon(ped) return mockWeapon end
 function GetEntityModel(ped) return mockPedModel end
 function GetPlayerInvincible(src) return mockInvincible end
+function GetEntityHeading(ped) return mockHeading end
 function GetEntityType(handle) return handle == 999 and 1 or 2 end
 function NetworkGetEntityOwner(handle) return handle == 999 and 1 or 0 end
 function GetVehiclePedIsIn(ped, last) return mockVehicle end
@@ -249,5 +251,15 @@ mockInvincible = true
 advance(2000)
 scan()
 assertEq(score(), 200, "server invincible flag adds 15")
+
+CloxinConfig.enableSnapHeuristic = true
+mockHeading = 0
+handlers["weaponDamageEvent"](1, { weaponType = 999, weaponDamage = 10 })
+for i = 1, 10 do
+    mockHeading = (i % 2 == 0) and 0 or 180
+    advance(50)
+    handlers["weaponDamageEvent"](1, { weaponType = 999, weaponDamage = 10 })
+end
+assertEq(score(), 205, "repeated heading snaps add snap_suspect")
 
 print("MOCK_FIVEM_TESTS_OK")

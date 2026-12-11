@@ -101,3 +101,19 @@ function CloxinChecks.verticalSpeed(prevPos, prevMs, pos, nowMs)
     end
     return ((pos.z or 0) - (prevPos.z or 0)) / dt
 end
+
+
+function CloxinChecks.headingDelta(a, b)
+    local diff = math.abs((a or 0) - (b or 0)) % 360.0
+    if diff > 180.0 then
+        diff = 360.0 - diff
+    end
+    return diff
+end
+
+function CloxinChecks.isSnap(prevHeading, heading, dtMs, maxIntervalMs, minAngleDeg)
+    if dtMs <= 0 or dtMs > maxIntervalMs then
+        return false
+    end
+    return CloxinChecks.headingDelta(prevHeading, heading) >= minAngleDeg
+end

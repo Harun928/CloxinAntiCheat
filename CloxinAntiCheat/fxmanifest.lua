@@ -3,7 +3,7 @@ game "gta5"
 
 author "Harun928"
 description "CloxinAntiCheat - server-side anti-cheat scoring and checks for FiveM (no GUI)."
-version "2.1.0"
+version "2.2.0"
 
 lua54 "yes"
 

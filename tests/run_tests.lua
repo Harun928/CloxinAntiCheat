@@ -62,4 +62,9 @@ assertTrue(CloxinChecks.isImpossibleDistance({ x = 0, y = 0, z = 0 }, { x = 1500
 assertEq(CloxinChecks.verticalSpeed({ x = 0, y = 0, z = 0 }, 0, { x = 0, y = 0, z = 100 }, 2000), 50.0, "vertical speed up")
 assertEq(CloxinChecks.verticalSpeed({ x = 0, y = 0, z = 100 }, 0, { x = 0, y = 0, z = 50 }, 2000), -25.0, "vertical speed falling")
 
+assertEq(CloxinChecks.headingDelta(350, 10), 20.0, "heading delta wraps around")
+assertEq(CloxinChecks.headingDelta(0, 180), 180.0, "heading delta opposite")
+assertTrue(CloxinChecks.isSnap(0, 170, 50, 100, 150), "fast extreme turn is a snap")
+assertTrue(not CloxinChecks.isSnap(0, 170, 500, 100, 150), "slow turn is not a snap")
+
 print("ALL_LUA_TESTS_OK")
