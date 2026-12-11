@@ -156,5 +156,6 @@ CloxinConfig = {
     -- Persist violation scores by license identifier across reconnects,
     -- and reject a second simultaneous session for the same license:
     persistScores = true,
+    commandCooldownMs = 1000,
     enableDuplicateSessionCheck = true,
 }

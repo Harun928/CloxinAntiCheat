@@ -83,6 +83,7 @@ and are enforced at `playerConnecting` by identifier (license etc.).
 | `cloxinscan` | run one sampling pass over all players now |
 | `cloxinreport [limit]` | print the most recent scored violations (default 10) |
 | `cloxinexportlogs` | write recent violations to `violations.json` in the resource folder |
+| `cloxinreload` | re-read `shared/config.lua`, re-apply the profile and rebuild derived check sets without restarting the resource |
 | `cloxinban <playerId> [reason...]` | ban + drop, persisted |
 | `cloxinunban <identifier>` | remove bans containing that identifier |
 

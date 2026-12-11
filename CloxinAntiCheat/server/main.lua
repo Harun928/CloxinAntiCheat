@@ -10,6 +10,9 @@ local bans = {}
 local scoresByLicense = {}
 local activeSessions = {}
 local bannedWeaponSet = {}
+local rebuildDerivedSets
+local applyConfigProfile
+local lastCommandAt = {}
 local blockedExplosionSet = {}
 local blacklistedPedSet = {}
 local perWeaponDamageCaps = {}
@@ -421,6 +424,7 @@ AddEventHandler("playerDropped", function(reason)
     damageRateWindows[playerId] = nil
     damageTakenLog[playerId] = nil
     explosionRateWindows[playerId] = nil
+    lastCommandAt[playerId] = nil
     for key in pairs(lastViolationAt) do
         if string.find(key, "^" .. tostring(playerId) .. ":", 1, false) then
             lastViolationAt[key] = nil
@@ -801,11 +805,26 @@ AddEventHandler("onResourceStarting", function(resourceName)
     end
 end)
 
+local function commandRateLimited(src)
+    if src == 0 then
+        return false
+    end
+    local now = GetGameTimer()
+    if CloxinChecks.isRateLimited(lastCommandAt[src], now, CloxinConfig.commandCooldownMs or 1000) then
+        return true
+    end
+    lastCommandAt[src] = now
+    return false
+end
+
 local function isAdmin(src)
     return src == 0 or IsPlayerAceAllowed(src, "cloxinanticheat.admin")
 end
 
 RegisterCommand("cloxinstatus", function(src, args)
+    if commandRateLimited(src) then
+        return
+    end
     if not isAdmin(src) then
         print("[CloxinAntiCheat] DENIED cloxinstatus (ace cloxinanticheat.admin required)")
         return
@@ -818,6 +837,9 @@ RegisterCommand("cloxinstatus", function(src, args)
 end, false)
 
 RegisterCommand("cloxinban", function(src, args)
+    if commandRateLimited(src) then
+        return
+    end
     if not isAdmin(src) then
         print("[CloxinAntiCheat] DENIED cloxinban (ace cloxinanticheat.admin required)")
         return
@@ -835,6 +857,9 @@ RegisterCommand("cloxinban", function(src, args)
 end, false)
 
 RegisterCommand("cloxinunban", function(src, args)
+    if commandRateLimited(src) then
+        return
+    end
     if not isAdmin(src) then
         print("[CloxinAntiCheat] DENIED cloxinunban (ace cloxinanticheat.admin required)")
         return
@@ -865,6 +890,9 @@ RegisterCommand("cloxinunban", function(src, args)
 end, false)
 
 RegisterCommand("cloxinscan", function(src, args)
+    if commandRateLimited(src) then
+        return
+    end
     if not isAdmin(src) then
         print("[CloxinAntiCheat] DENIED cloxinscan (ace cloxinanticheat.admin required)")
         return
@@ -876,6 +904,9 @@ RegisterCommand("cloxinscan", function(src, args)
 end, false)
 
 RegisterCommand("cloxinreport", function(src, args)
+    if commandRateLimited(src) then
+        return
+    end
     if not isAdmin(src) then
         print("[CloxinAntiCheat] DENIED cloxinreport (ace cloxinanticheat.admin required)")
         return
@@ -895,6 +926,9 @@ RegisterCommand("cloxinreport", function(src, args)
 end, false)
 
 RegisterCommand("cloxinexportlogs", function(src, args)
+    if commandRateLimited(src) then
+        return
+    end
     if not isAdmin(src) then
         print("[CloxinAntiCheat] DENIED cloxinexportlogs (ace cloxinanticheat.admin required)")
         return
@@ -907,6 +941,31 @@ RegisterCommand("cloxinexportlogs", function(src, args)
     else
         print("[CloxinAntiCheat] WARN exportlogs save failed")
     end
+end, false)
+
+RegisterCommand("cloxinreload", function(src, args)
+    if commandRateLimited(src) then
+        return
+    end
+    if not isAdmin(src) then
+        print("[CloxinAntiCheat] DENIED cloxinreload (ace cloxinanticheat.admin required)")
+        return
+    end
+    local content = LoadResourceFile(GetCurrentResourceName(), "shared/config.lua")
+    if not content then
+        print("[CloxinAntiCheat] WARN reload failed: shared/config.lua not readable")
+        return
+    end
+    local chunk, loadErr = load(content)
+    if not chunk then
+        print(("[CloxinAntiCheat] WARN reload failed: %s"):format(tostring(loadErr)))
+        return
+    end
+    chunk()
+    applyConfigProfile()
+    rebuildDerivedSets()
+    print(("[CloxinAntiCheat] config reloaded profile=%s kick=%s ban=%s"):format(
+        tostring(CloxinConfig.profile), tostring(CloxinConfig.kickThreshold), tostring(CloxinConfig.banThreshold)))
 end, false)
 
 exports("GetViolationScore", function(playerId)
@@ -963,33 +1022,47 @@ CreateThread(function()
     end
 end)
 
-local appliedConfig, profileApplied = CloxinChecks.applyProfile(CloxinConfig, CloxinConfig.profile)
-CloxinConfig = appliedConfig
-if not profileApplied then
-    print(("[CloxinAntiCheat] WARN unknown profile %q, using config values as-is"):format(tostring(CloxinConfig.profile)))
+applyConfigProfile = function()
+    local appliedConfig, profileApplied = CloxinChecks.applyProfile(CloxinConfig, CloxinConfig.profile)
+    CloxinConfig = appliedConfig
+    if not profileApplied then
+        print(("[CloxinAntiCheat] WARN unknown profile %q, using config values as-is"):format(tostring(CloxinConfig.profile)))
+    end
 end
+
+rebuildDerivedSets = function()
+    bannedWeaponSet = {}
+    blockedExplosionSet = {}
+    blacklistedPedSet = {}
+    perWeaponDamageCaps = {}
+    perWeaponDistanceCaps = {}
+    blockedEntityModelSet = {}
+    for _, name in ipairs(CloxinConfig.bannedWeapons or {}) do
+        bannedWeaponSet[joaat(name)] = true
+    end
+    for _, exType in ipairs(CloxinConfig.blockedExplosionTypes or {}) do
+        blockedExplosionSet[tonumber(exType)] = true
+    end
+    for _, name in ipairs(CloxinConfig.blacklistedPedModels or {}) do
+        blacklistedPedSet[joaat(name)] = true
+    end
+    for name, cap in pairs(CloxinConfig.maxWeaponDamageByWeapon or {}) do
+        perWeaponDamageCaps[joaat(name)] = tonumber(cap)
+    end
+    for name, cap in pairs(CloxinConfig.maxDamageDistanceByWeapon or {}) do
+        perWeaponDistanceCaps[joaat(name)] = tonumber(cap)
+    end
+    for _, name in ipairs(CloxinConfig.blockedEntityModels or {}) do
+        blockedEntityModelSet[joaat(name)] = true
+    end
+end
+
+applyConfigProfile()
 for _, warning in ipairs(CloxinChecks.validateConfig(CloxinConfig)) do
     print(("[CloxinAntiCheat] CONFIG WARN %s"):format(warning))
 end
 loadScores()
 loadBans()
-for _, name in ipairs(CloxinConfig.bannedWeapons or {}) do
-    bannedWeaponSet[joaat(name)] = true
-end
-for _, exType in ipairs(CloxinConfig.blockedExplosionTypes or {}) do
-    blockedExplosionSet[tonumber(exType)] = true
-end
-for _, name in ipairs(CloxinConfig.blacklistedPedModels or {}) do
-    blacklistedPedSet[joaat(name)] = true
-end
-for name, cap in pairs(CloxinConfig.maxWeaponDamageByWeapon or {}) do
-    perWeaponDamageCaps[joaat(name)] = tonumber(cap)
-end
-for name, cap in pairs(CloxinConfig.maxDamageDistanceByWeapon or {}) do
-    perWeaponDistanceCaps[joaat(name)] = tonumber(cap)
-end
-for _, name in ipairs(CloxinConfig.blockedEntityModels or {}) do
-    blockedEntityModelSet[joaat(name)] = true
-end
+rebuildDerivedSets()
 print(("[CloxinAntiCheat] loaded: bans=%d banned_weapons=%d kick=%d ban=%d auto_ban=%s profile=%s blocked_explosions=%d blacklisted_peds=%d"):format(
     #bans, #CloxinConfig.bannedWeapons, CloxinConfig.kickThreshold, CloxinConfig.banThreshold, tostring(CloxinConfig.enableAutoBan), tostring(CloxinConfig.profile), #(CloxinConfig.blockedExplosionTypes or {}), #(CloxinConfig.blacklistedPedModels or {})))

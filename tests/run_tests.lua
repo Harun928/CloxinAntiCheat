@@ -74,4 +74,8 @@ assertEq(#goodWarnings, 0, "valid config produces no warnings")
 
 assertEq(CloxinChecks.verticalDrop({ x = 0, y = 0, z = 300 }, { x = 0, y = 0, z = 200 }), 100.0, "vertical drop amount")
 
+assertTrue(not CloxinChecks.isRateLimited(nil, 1000, 1000), "no previous call is never rate limited")
+assertTrue(CloxinChecks.isRateLimited(1000, 1500, 1000), "within cooldown is limited")
+assertTrue(not CloxinChecks.isRateLimited(1000, 2000, 1000), "at cooldown boundary is allowed")
+
 print("ALL_LUA_TESTS_OK")

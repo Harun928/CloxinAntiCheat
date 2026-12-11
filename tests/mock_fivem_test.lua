@@ -344,4 +344,10 @@ commands["cloxinreport"](0, { "5" })
 commands["cloxinexportlogs"](0, {})
 assertTrue(savedFiles["violations.json"] ~= nil, "exportlogs writes violations.json")
 
+commands["cloxinreload"](0, {})
+mockWeapon = 777
+advance(20000)
+handlers["weaponDamageEvent"](1, { weaponType = 777, weaponDamage = 10 })
+assertEq(score(), 40, "banned weapon still blocked after config reload")
+
 print("MOCK_FIVEM_TESTS_OK")

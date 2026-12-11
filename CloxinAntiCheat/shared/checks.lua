@@ -146,3 +146,11 @@ end
 function CloxinChecks.verticalDrop(prevPos, pos)
     return (prevPos.z or 0) - (pos.z or 0)
 end
+
+
+function CloxinChecks.isRateLimited(lastAt, now, cooldownMs)
+    if lastAt == nil then
+        return false
+    end
+    return (now - lastAt) < (cooldownMs or 0)
+end
