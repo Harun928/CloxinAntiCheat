@@ -1,0 +1,122 @@
+# CloxinAntiCheat
+
+> **Authorship:** Created by **Harun928** with an AI coding agent
+> (OpenCode / Muse Ember) ? design, code, tests and docs were produced
+> agent-side on a VPS at the maintainer's direction, reviewed and published
+> by the maintainer. See the human/AI split below.
+
+Server-side anti-cheat for FiveM: no GUI, no client executable ? a resource
+you drop into `resources/`, tune, and let score violations server-side.
+
+## Install (resource folder)
+
+1. Download the release zip (or clone this repo).
+2. Copy the **`CloxinAntiCheat/` folder** into your server's `resources/`
+   directory. The result must look like:
+
+   ```text
+   resources/CloxinAntiCheat/fxmanifest.lua
+   resources/CloxinAntiCheat/server/main.lua
+   resources/CloxinAntiCheat/client/main.lua
+   resources/CloxinAntiCheat/shared/config.lua
+   resources/CloxinAntiCheat/shared/checks.lua
+   resources/CloxinAntiCheat/bans.json
+   ```
+
+3. In `server.cfg`:
+
+   ```cfg
+   ensure CloxinAntiCheat
+   add_ace group.admin cloxinanticheat.admin allow
+   add_principal identifier.license:YOUR_LICENSE_HERE group.admin
+   ```
+
+4. Edit `shared/config.lua` for your server (thresholds below), restart the
+   resource (`ensure CloxinAntiCheat` again or restart the server), and
+   watch the server console for `[CloxinAntiCheat] loaded: ...`.
+
+## What it checks (server-side, authoritative)
+
+Every `sampleIntervalMs` (default 2000) each online player's ped is sampled
+on the server and scored:
+
+| Check | Signal | Points |
+|---|---|---:|
+| `invalid_health` | health above maxHealth or below 0 | 10 |
+| `invalid_armour` | armour above maxArmour or below 0 | 10 |
+| `sudden_heal` | health jump faster than maxHealPerSecond + tolerance | 5 |
+| `teleport` | implied speed above teleportSpeed (400 m/s default) | 10 |
+| `speed` | implied speed above on-foot/vehicle caps | 5 |
+| `banned_weapon` | equipped weapon (server-synced current weapon) in `bannedWeapons` | 15 |
+| `suspicious_resource` | client-reported resource name matches a configured substring | 15 |
+
+Scoring, not instant punishment: the same violation type scores at most
+once per `violationCooldownMs`, scores accumulate, and at `kickThreshold`
+(default 30) the player is dropped; at `banThreshold` (default 60) they are
+auto-banned **only if** `enableAutoBan = true`. Bans persist in `bans.json`
+and are enforced at `playerConnecting` by identifier (license etc.).
+
+## Admin commands (ACE `cloxinanticheat.admin`, console always allowed)
+
+| Command | Effect |
+|---|---|
+| `cloxinstatus` | tracked players, scored players, ban count |
+| `cloxinscan` | run one sampling pass over all players now |
+| `cloxinban <playerId> [reason...]` | ban + drop, persisted |
+| `cloxinunban <identifier>` | remove bans containing that identifier |
+
+## Exports for your own resources
+
+```lua
+local score = exports.CloxinAntiCheat:GetViolationScore(playerId)
+
+local near = exports.CloxinAntiCheat:IsWithinDistanceOfPed(playerId, coords, 3.0)
+```
+
+## Tuning / false positives (read this)
+
+- Framework teleports, revive/heal items, admin teleports and modded
+  vehicle handling can trip the movement/heal heuristics. Start with the
+  defaults on a staging server, raise `max*Speed`/`healTolerance` for your
+  framework, and use `cloxinstatus` + console FLAG lines to tune.
+- `bannedWeapons` ships **empty** on purpose ? only list weapons your
+  server never legitimately grants.
+- `suspiciousResourcePatterns` ships tight on purpose ? widen only with
+  care, client-reported names are the weakest signal here.
+
+## Limitations (honest ones)
+
+- This detects **effects visible to the server** (health, armour, positions,
+  selected weapon, reported resources). A client-side cheat that hides its
+  effects from the server can evade individual checks; scoring plus bans is
+  damage control, not a silver bullet.
+- The client resource reporter is bypassable by a tampered client by
+  design; it is one scoring signal (15 points), never a sole ban reason.
+- Verified here by syntax checks, pure-logic unit tests and a mock-FiveM harness; not yet run against a live FXServer, so test on staging first and watch console FLAG lines while tuning.
+- No screenshot or Discord-webhook evidence yet ? console FLAG lines are
+  the audit trail (roadmap candidates).
+
+## Development
+
+Pure check helpers in `shared/checks.lua` are unit-tested outside FiveM:
+
+```bash
+apt install lua5.4   # or your platform equivalent
+lua5.4 tests/run_tests.lua
+lua5.4 tests/mock_fivem_test.lua
+# ALL_LUA_TESTS_OK / MOCK_FIVEM_TESTS_OK
+```
+
+All Lua files are also syntax-checked with `luac5.4 -p`.
+
+## Authorship
+
+- **Harun928** ? maintainer: direction, servers/accounts, review, publication.
+- **OpenCode AI agent (Muse Ember)** ? research, implementation, tests,
+  live verification on a VPS, documentation.
+
+This project does not pretend it was written by a human alone.
+
+## License
+
+MIT ? Copyright (c) 2026 Harun928. See LICENSE.

@@ -1,0 +1,52 @@
+-- Pure check helpers shared by server logic and the standalone lua tests.
+CloxinChecks = CloxinChecks or {}
+
+function CloxinChecks.distance(a, b)
+    local dx = (a.x or 0) - (b.x or 0)
+    local dy = (a.y or 0) - (b.y or 0)
+    local dz = (a.z or 0) - (b.z or 0)
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
+function CloxinChecks.speedBetween(prevPos, prevMs, pos, nowMs)
+    local dt = (nowMs - prevMs) / 1000.0
+    if dt <= 0 then
+        return 0.0
+    end
+    return CloxinChecks.distance(prevPos, pos) / dt
+end
+
+function CloxinChecks.isTeleport(prevPos, prevMs, pos, nowMs, maxSpeed)
+    local speed = CloxinChecks.speedBetween(prevPos, prevMs, pos, nowMs)
+    return speed > maxSpeed, speed
+end
+
+function CloxinChecks.isSuddenHeal(prevHealth, health, dtMs, maxPerSecond, tolerance)
+    if health <= prevHealth then
+        return false
+    end
+    local allowed = (maxPerSecond * (dtMs / 1000.0)) + (tolerance or 0)
+    return (health - prevHealth) > allowed
+end
+
+function CloxinChecks.isBannedWeapon(weaponHash, bannedSet)
+    if not bannedSet then
+        return false
+    end
+    return bannedSet[weaponHash] == true
+end
+
+function CloxinChecks.matchesSuspiciousResource(name, patterns)
+    if type(name) ~= "string" or type(patterns) ~= "table" then
+        return false, nil
+    end
+    local lower = string.lower(name)
+    for _, pat in ipairs(patterns) do
+        if type(pat) == "string" and pat ~= "" then
+            if string.find(lower, string.lower(pat), 1, true) then
+                return true, pat
+            end
+        end
+    end
+    return false, nil
+end

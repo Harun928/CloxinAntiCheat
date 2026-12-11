@@ -1,0 +1,40 @@
+dofile("CloxinAntiCheat/shared/checks.lua")
+
+local function assertTrue(cond, msg)
+    if not cond then
+        error("ASSERT FAILED: " .. msg)
+    end
+end
+local function assertEq(a, b, msg)
+    if a ~= b then
+        error("ASSERT FAILED: " .. msg .. " expected " .. tostring(b) .. " got " .. tostring(a))
+    end
+end
+
+local a = { x = 0, y = 0, z = 0 }
+local b = { x = 3, y = 4, z = 0 }
+assertEq(CloxinChecks.distance(a, b), 5.0, "distance 3-4-5")
+assertEq(CloxinChecks.speedBetween(a, 0, b, 1000), 5.0, "speed m/s")
+assertEq(CloxinChecks.speedBetween(a, 1000, b, 1000), 0.0, "zero dt speed")
+
+local tele, speed = CloxinChecks.isTeleport(a, 0, { x = 1000, y = 0, z = 0 }, 1000, 400)
+assertTrue(tele and speed > 400, "teleport detected over threshold")
+local walkTele = CloxinChecks.isTeleport(a, 0, b, 1000, 400)
+assertTrue(not walkTele, "normal movement is not a teleport")
+
+assertTrue(CloxinChecks.isSuddenHeal(100, 200, 100, 50, 20), "instant full heal flagged")
+assertTrue(not CloxinChecks.isSuddenHeal(100, 120, 1000, 50, 20), "gradual heal allowed")
+assertTrue(not CloxinChecks.isSuddenHeal(150, 140, 1000, 50, 20), "damage is not healing")
+
+local banned = { [12345] = true }
+assertTrue(CloxinChecks.isBannedWeapon(12345, banned), "banned weapon hash flagged")
+assertTrue(not CloxinChecks.isBannedWeapon(999, banned), "normal weapon allowed")
+
+local hit, pat = CloxinChecks.matchesSuspiciousResource("My_CheatMenu", { "cheat", "aimbot" })
+assertTrue(hit and pat == "cheat", "suspicious substring matched case-insensitively")
+local miss = CloxinChecks.matchesSuspiciousResource("admin-menu", { "cheat", "aimbot" })
+assertTrue(not miss, "benign resource not matched")
+local dotted = CloxinChecks.matchesSuspiciousResource("xcheat.y", { "cheat" })
+assertTrue(dotted, "plain substring match ignores pattern magic")
+
+print("ALL_LUA_TESTS_OK")

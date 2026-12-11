@@ -1,0 +1,299 @@
+-- CloxinAntiCheat server core: authoritative sampling + violation scoring.
+-- Detection is scoring-based (log -> kick -> optional ban), never a single
+-- heuristic acting alone unless the configured thresholds say so.
+
+local scores = {}
+local states = {}
+local lastViolationAt = {}
+local bans = {}
+local bannedWeaponSet = {}
+
+local function saveBans()
+    local ok, err = pcall(function()
+        SaveResourceFile(GetCurrentResourceName(), "bans.json", json.encode(bans), -1)
+    end)
+    if not ok then
+        print(("[CloxinAntiCheat] WARN could not save bans: %s"):format(tostring(err)))
+    end
+end
+
+local function loadBans()
+    local content = LoadResourceFile(GetCurrentResourceName(), "bans.json")
+    if not content or content == "" then
+        return
+    end
+    local ok, decoded = pcall(json.decode, content)
+    if ok and type(decoded) == "table" then
+        bans = decoded
+    end
+end
+
+local function identifierSet(playerId)
+    local set = {}
+    local ids = GetPlayerIdentifiers(playerId) or {}
+    for _, ident in ipairs(ids) do
+        set[ident] = true
+    end
+    return set
+end
+
+local function findBan(playerId)
+    local ids = identifierSet(playerId)
+    for _, ban in ipairs(bans) do
+        for _, ident in ipairs(ban.identifiers or {}) do
+            if ids[ident] then
+                return ban
+            end
+        end
+    end
+    return nil
+end
+
+local banPlayer
+banPlayer = function(targetId, reason, bannedBy)
+    targetId = tonumber(targetId)
+    if not targetId then
+        return false
+    end
+    local identifiers = GetPlayerIdentifiers(targetId) or {}
+    if #identifiers == 0 then
+        print(("[CloxinAntiCheat] WARN cannot ban player %s: no identifiers (offline?)"):format(tostring(targetId)))
+        return false
+    end
+    bans[#bans + 1] = {
+        identifiers = identifiers,
+        reason = reason or "banned",
+        bannedBy = bannedBy or "console",
+        ts = os.time(),
+    }
+    saveBans()
+    print(("[CloxinAntiCheat] BAN player=%s reason=%s by=%s"):format(tostring(targetId), tostring(reason), tostring(bannedBy)))
+    DropPlayer(targetId, "CloxinAntiCheat: banned - " .. tostring(reason or ""))
+    return true
+end
+
+local function addScore(playerId, violationType, details)
+    local cfg = CloxinConfig
+    local now = GetGameTimer()
+    local key = tostring(playerId) .. ":" .. violationType
+    if lastViolationAt[key] and (now - lastViolationAt[key]) < cfg.violationCooldownMs then
+        return false
+    end
+    lastViolationAt[key] = now
+    local points = (cfg.weights and cfg.weights[violationType]) or 5
+    scores[playerId] = (scores[playerId] or 0) + points
+    print(("[CloxinAntiCheat] FLAG player=%s (%s) type=%s +%d score=%d %s"):format(
+        tostring(playerId), tostring(GetPlayerName(playerId)), violationType, points, scores[playerId], tostring(details or "")))
+    if scores[playerId] >= cfg.banThreshold and cfg.enableAutoBan then
+        banPlayer(playerId, "auto ban: score " .. tostring(scores[playerId]) .. " (" .. violationType .. ")", "CloxinAntiCheat")
+    elseif scores[playerId] >= cfg.kickThreshold then
+        DropPlayer(playerId, "CloxinAntiCheat: violation score " .. tostring(scores[playerId]) .. " (" .. violationType .. ")")
+    end
+    return true
+end
+
+local function samplePlayer(playerId)
+    local ped = GetPlayerPed(playerId)
+    if ped == 0 or ped == nil then
+        return
+    end
+    local cfg = CloxinConfig
+    local now = GetGameTimer()
+    local pos = GetEntityCoords(ped)
+    local health = GetEntityHealth(ped)
+    local armour = GetPedArmour(ped)
+    local weapon = GetSelectedPedWeapon(ped)
+    local prev = states[playerId]
+
+    if health > cfg.maxHealth or health < 0 then
+        addScore(playerId, "invalid_health", "health=" .. tostring(health))
+    end
+    if armour > cfg.maxArmour or armour < 0 then
+        addScore(playerId, "invalid_armour", "armour=" .. tostring(armour))
+    end
+    -- Server-side GetSelectedPedWeapon is the CFX alias of GetCurrentPedWeapon:
+    -- it reports the equipped (synced) weapon, not the weapon-wheel selection.
+    if CloxinChecks.isBannedWeapon(weapon, bannedWeaponSet) then
+        addScore(playerId, "banned_weapon", "weapon=" .. tostring(weapon))
+    end
+
+    if prev then
+        local dt = math.max(now - prev.time, 1)
+        local healthInBounds = health >= 0 and health <= cfg.maxHealth
+        if healthInBounds and CloxinChecks.isSuddenHeal(prev.health, health, dt, cfg.maxHealPerSecond, cfg.healTolerance) then
+            addScore(playerId, "sudden_heal", ("health %s->%s in %dms"):format(tostring(prev.health), tostring(health), dt))
+        end
+        local inVehicle = (GetVehiclePedIsIn and GetVehiclePedIsIn(ped, false) or 0) ~= 0
+        local maxSpeed = inVehicle and cfg.maxVehicleSpeed or cfg.maxOnFootSpeed
+        local isTele, speed = CloxinChecks.isTeleport(prev.pos, prev.time, pos, now, cfg.teleportSpeed)
+        if isTele then
+            addScore(playerId, "teleport", ("speed=%.1f m/s"):format(speed))
+        elseif speed > maxSpeed then
+            addScore(playerId, "speed", ("speed=%.1f max=%.1f vehicle=%s"):format(speed, maxSpeed, tostring(inVehicle)))
+        end
+    end
+
+    states[playerId] = { pos = pos, time = now, health = health }
+end
+
+AddEventHandler("playerConnecting", function(playerName, setKickReason, deferrals)
+    local playerId = tonumber(source)
+    if not playerId then
+        return
+    end
+    if deferrals then
+        deferrals.defer("Checking ban list...")
+    end
+    local ban = findBan(playerId)
+    if ban then
+        local msg = "CloxinAntiCheat: banned - " .. tostring(ban.reason or "")
+        if deferrals then
+            deferrals.done(msg)
+        else
+            CancelEvent(msg)
+        end
+    elseif deferrals then
+        deferrals.done()
+    end
+end)
+
+AddEventHandler("playerDropped", function(reason)
+    local playerId = tonumber(source)
+    if not playerId then
+        return
+    end
+    states[playerId] = nil
+    scores[playerId] = nil
+    for key in pairs(lastViolationAt) do
+        if string.find(key, "^" .. tostring(playerId) .. ":", 1, false) then
+            lastViolationAt[key] = nil
+        end
+    end
+end)
+
+RegisterServerEvent("CloxinAntiCheat:reportResources")
+AddEventHandler("CloxinAntiCheat:reportResources", function(names)
+    local playerId = tonumber(source)
+    if not playerId or type(names) ~= "table" then
+        return
+    end
+    for _, name in pairs(names) do
+        if type(name) == "string" then
+            local hit, pat = CloxinChecks.matchesSuspiciousResource(name, CloxinConfig.suspiciousResourcePatterns)
+            if hit then
+                addScore(playerId, "suspicious_resource", "resource=" .. name .. " pattern=" .. tostring(pat))
+                break
+            end
+        end
+    end
+end)
+
+local function isAdmin(src)
+    return src == 0 or IsPlayerAceAllowed(src, "cloxinanticheat.admin")
+end
+
+RegisterCommand("cloxinstatus", function(src, args)
+    if not isAdmin(src) then
+        print("[CloxinAntiCheat] DENIED cloxinstatus (ace cloxinanticheat.admin required)")
+        return
+    end
+    local tracked = 0
+    for _ in pairs(states) do tracked = tracked + 1 end
+    local scored = 0
+    for _ in pairs(scores) do scored = scored + 1 end
+    print(("[CloxinAntiCheat] status: tracked=%d scored=%d bans=%d banned_weapons=%d"):format(tracked, scored, #bans, #CloxinConfig.bannedWeapons))
+end, false)
+
+RegisterCommand("cloxinban", function(src, args)
+    if not isAdmin(src) then
+        print("[CloxinAntiCheat] DENIED cloxinban (ace cloxinanticheat.admin required)")
+        return
+    end
+    local targetId = tonumber(args[1])
+    if not targetId then
+        print("[CloxinAntiCheat] usage: cloxinban <playerId> [reason...]")
+        return
+    end
+    local reason = table.concat(args, " ", 2)
+    if reason == "" then
+        reason = "manual ban"
+    end
+    banPlayer(targetId, reason, src == 0 and "console" or tostring(src))
+end, false)
+
+RegisterCommand("cloxinunban", function(src, args)
+    if not isAdmin(src) then
+        print("[CloxinAntiCheat] DENIED cloxinunban (ace cloxinanticheat.admin required)")
+        return
+    end
+    local ident = args[1]
+    if not ident then
+        print("[CloxinAntiCheat] usage: cloxinunban <identifier>")
+        return
+    end
+    local kept = {}
+    local removed = 0
+    for _, ban in ipairs(bans) do
+        local match = false
+        for _, v in ipairs(ban.identifiers or {}) do
+            if v == ident then
+                match = true
+            end
+        end
+        if match then
+            removed = removed + 1
+        else
+            kept[#kept + 1] = ban
+        end
+    end
+    bans = kept
+    saveBans()
+    print(("[CloxinAntiCheat] unban identifier=%s removed=%d"):format(ident, removed))
+end, false)
+
+RegisterCommand("cloxinscan", function(src, args)
+    if not isAdmin(src) then
+        print("[CloxinAntiCheat] DENIED cloxinscan (ace cloxinanticheat.admin required)")
+        return
+    end
+    for _, pidStr in ipairs(GetPlayers()) do
+        samplePlayer(tonumber(pidStr))
+    end
+    print("[CloxinAntiCheat] manual scan complete")
+end, false)
+
+exports("GetViolationScore", function(playerId)
+    return scores[tonumber(playerId)] or 0
+end)
+
+exports("IsWithinDistanceOfPed", function(playerId, coords, maxDistance)
+    local ped = GetPlayerPed(tonumber(playerId))
+    if ped == 0 or ped == nil or type(coords) ~= "table" then
+        return false
+    end
+    return CloxinChecks.distance(GetEntityCoords(ped), coords) <= (tonumber(maxDistance) or 0)
+end)
+
+local lastSampleErrorLog = 0
+CreateThread(function()
+    while true do
+        for _, pidStr in ipairs(GetPlayers()) do
+            local ok, err = pcall(samplePlayer, tonumber(pidStr))
+            if not ok then
+                local now = GetGameTimer()
+                if now - lastSampleErrorLog > 60000 then
+                    lastSampleErrorLog = now
+                    print(("[CloxinAntiCheat] WARN sample error: %s"):format(tostring(err)))
+                end
+            end
+        end
+        Wait(CloxinConfig.sampleIntervalMs)
+    end
+end)
+
+loadBans()
+for _, name in ipairs(CloxinConfig.bannedWeapons or {}) do
+    bannedWeaponSet[joaat(name)] = true
+end
+print(("[CloxinAntiCheat] loaded: bans=%d banned_weapons=%d kick=%d ban=%d auto_ban=%s"):format(
+    #bans, #CloxinConfig.bannedWeapons, CloxinConfig.kickThreshold, CloxinConfig.banThreshold, tostring(CloxinConfig.enableAutoBan)))

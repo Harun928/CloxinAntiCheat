@@ -1,0 +1,116 @@
+-- Mock FiveM server environment: loads the real resource scripts in
+-- manifest order with stubbed natives, then exercises handlers end to end.
+-- This catches nil-call and logic errors without a live FXServer; it does
+-- NOT prove the natives exist on a real build (see README limitations).
+
+local mockNow = 100000
+local mockCoords = { x = 0, y = 0, z = 0 }
+local mockHealth = 150
+local mockArmour = 50
+local mockWeapon = 1
+local mockVehicle = 0
+local dropCalls = {}
+local savedFiles = {}
+local handlers = {}
+local commands = {}
+local exportFns = {}
+local deferralDone = "__unset__"
+
+function GetCurrentResourceName() return "CloxinAntiCheat" end
+function LoadResourceFile(res, file) return "{}" end
+function SaveResourceFile(res, file, data, len) savedFiles[file] = data; return true end
+json = { encode = function(v) return "{}" end, decode = function(s) return {} end }
+function joaat(name) return 777 end
+function GetPlayers() return { "1" } end
+function GetPlayerPed(id) return 42 end
+function GetPlayerName(id) return "Tester" end
+function GetPlayerIdentifiers(id) return { "license:abc" } end
+function GetEntityCoords(ped) return { x = mockCoords.x, y = mockCoords.y, z = mockCoords.z } end
+function GetEntityHealth(ped) return mockHealth end
+function GetPedArmour(ped) return mockArmour end
+function GetSelectedPedWeapon(ped) return mockWeapon end
+function GetVehiclePedIsIn(ped, last) return mockVehicle end
+function IsPlayerAceAllowed(src, ace) return true end
+function DropPlayer(id, reason) dropCalls[#dropCalls + 1] = { id = id, reason = reason } end
+function GetGameTimer() return mockNow end
+function CreateThread(fn) _G.__threadFn = fn end
+function Wait(ms) end
+function RegisterServerEvent(name) end
+function AddEventHandler(name, fn) handlers[name] = fn end
+function RegisterCommand(name, fn, restricted) commands[name] = fn end
+function exports(name, fn) exportFns[name] = fn end
+function CancelEvent(msg) deferralDone = msg end
+
+local function assertTrue(cond, msg)
+    if not cond then error("ASSERT FAILED: " .. msg) end
+end
+local function assertEq(a, b, msg)
+    if a ~= b then error("ASSERT FAILED: " .. msg .. " expected " .. tostring(b) .. " got " .. tostring(a)) end
+end
+
+dofile("CloxinAntiCheat/shared/config.lua")
+CloxinConfig.bannedWeapons = { "WEAPON_TEST" }
+dofile("CloxinAntiCheat/shared/checks.lua")
+dofile("CloxinAntiCheat/server/main.lua")
+
+local function scan() commands["cloxinscan"](0, {}) end
+local function score() return exportFns.GetViolationScore(1) end
+local function advance(ms) mockNow = mockNow + ms end
+
+assertEq(score(), 0, "initial score")
+scan()
+assertEq(score(), 0, "first sample only stores state")
+
+mockCoords.x = 1000
+advance(2000)
+scan()
+assertEq(score(), 10, "teleport scores 10")
+
+mockHealth = 999
+advance(2000)
+scan()
+assertEq(score(), 20, "invalid health adds 10")
+
+mockHealth = 150
+mockCoords.x = mockCoords.x + 500
+mockVehicle = 99
+advance(10000)
+scan()
+assertEq(score(), 20, "vehicle speed 50 m/s under vehicle cap")
+
+mockCoords.x = mockCoords.x + 500
+mockVehicle = 0
+advance(10000)
+scan()
+assertEq(score(), 25, "on-foot speed 50 m/s over foot cap adds 5")
+
+mockWeapon = 777
+advance(10000)
+scan()
+assertEq(score(), 40, "banned equipped weapon adds 15")
+assertTrue(#dropCalls >= 1, "kick threshold reached drops the player")
+
+mockWeapon = 1
+advance(10000)
+source = 1
+handlers["CloxinAntiCheat:reportResources"]({ "MyCheatMenu" })
+assertEq(score(), 55, "suspicious resource report adds 15")
+
+commands["cloxinban"](0, { "1", "manual", "reason" })
+assertTrue(savedFiles["bans.json"] ~= nil, "ban persisted via SaveResourceFile")
+
+source = 1
+local deferrals = {
+    defer = function(msg) end,
+    done = function(msg) deferralDone = msg end,
+}
+deferralDone = "__unset__"
+handlers["playerConnecting"]("Tester", function() end, deferrals)
+assertTrue(type(deferralDone) == "string" and string.find(deferralDone, "banned", 1, true) ~= nil, "banned player rejected at connecting")
+
+commands["cloxinunban"](0, { "license:abc" })
+deferralDone = "__unset__"
+handlers["playerConnecting"]("Tester", function() end, deferrals)
+assertTrue(deferralDone == nil, "unbanned player allowed at connecting")
+
+print("MOCK_FIVEM_TESTS_OK")
