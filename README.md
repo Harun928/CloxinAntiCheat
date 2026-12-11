@@ -122,6 +122,15 @@ have watched its FLAG lines for a while.
   scored violation. Leave it empty to disable. Never move these secrets
   into `shared/config.lua`, which is sent to clients.
 
+### Session integrity
+
+With the defaults on, violation scores persist by license identifier in
+`scores.json` (server-only, like `bans.json`) and are restored on
+reconnect, so disconnecting does not reset a player's record. A second
+simultaneous session for the same license is rejected at connecting.
+Disable with `persistScores = false` / `enableDuplicateSessionCheck = false`
+in `shared/config.lua` if your setup handles sessions differently.
+
 ## Tuning / false positives (read this)
 
 - Framework teleports, revive/heal items, admin teleports and modded

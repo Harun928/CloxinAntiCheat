@@ -309,4 +309,16 @@ mockPedModel = 777
 handlers["entityCreating"](3001)
 assertEq(score(), 265, "blocked entity model creation is canceled and scored")
 
+source = 1
+handlers["playerDropped"]("quit")
+source = 7
+deferralDone = "__unset__"
+handlers["playerConnecting"]("Tester2", function() end, deferrals)
+assertEq(exportFns.GetViolationScore(7), 265, "score restored by license on reconnect")
+
+source = 8
+deferralDone = "__unset__"
+handlers["playerConnecting"]("Tester3", function() end, deferrals)
+assertTrue(type(deferralDone) == "string" and string.find(deferralDone, "duplicate session", 1, true) ~= nil, "duplicate license session rejected")
+
 print("MOCK_FIVEM_TESTS_OK")

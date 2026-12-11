@@ -6,6 +6,8 @@ local scores = {}
 local states = {}
 local lastViolationAt = {}
 local bans = {}
+local scoresByLicense = {}
+local activeSessions = {}
 local bannedWeaponSet = {}
 local blockedExplosionSet = {}
 local blacklistedPedSet = {}
@@ -40,6 +42,36 @@ local function loadBans()
     local ok, decoded = pcall(json.decode, content)
     if ok and type(decoded) == "table" then
         bans = decoded
+    end
+end
+
+local function licenseOf(playerId)
+    local ids = GetPlayerIdentifiers(playerId) or {}
+    for _, ident in ipairs(ids) do
+        if type(ident) == "string" and string.sub(ident, 1, 8) == "license:" then
+            return ident
+        end
+    end
+    return nil
+end
+
+local function saveScores()
+    local ok, err = pcall(function()
+        SaveResourceFile(GetCurrentResourceName(), "scores.json", json.encode(scoresByLicense), -1)
+    end)
+    if not ok then
+        print(("[CloxinAntiCheat] WARN could not save scores: %s"):format(tostring(err)))
+    end
+end
+
+local function loadScores()
+    local content = LoadResourceFile(GetCurrentResourceName(), "scores.json")
+    if not content or content == "" then
+        return
+    end
+    local ok, decoded = pcall(json.decode, content)
+    if ok and type(decoded) == "table" then
+        scoresByLicense = decoded
     end
 end
 
@@ -172,6 +204,13 @@ local function addScore(playerId, violationType, details)
     if scores[playerId] >= cfg.kickThreshold then
         requestEvidenceScreenshot(playerId, violationType, scores[playerId])
     end
+    if cfg.persistScores then
+        local lic = licenseOf(playerId)
+        if lic then
+            scoresByLicense[lic] = scores[playerId]
+            saveScores()
+        end
+    end
     if scores[playerId] >= cfg.banThreshold and cfg.enableAutoBan then
         banPlayer(playerId, "auto ban: score " .. tostring(scores[playerId]) .. " (" .. violationType .. ")", "CloxinAntiCheat")
     elseif scores[playerId] >= cfg.kickThreshold then
@@ -295,15 +334,34 @@ AddEventHandler("playerConnecting", function(playerName, setKickReason, deferral
     if deferrals then
         deferrals.defer("Checking ban list...")
     end
-    local ban = findBan(playerId)
-    if ban then
-        local msg = "CloxinAntiCheat: banned - " .. tostring(ban.reason or "")
+    local function reject(msg)
         if deferrals then
             deferrals.done(msg)
         else
             CancelEvent(msg)
         end
-    elseif deferrals then
+    end
+    local ban = findBan(playerId)
+    if ban then
+        reject("CloxinAntiCheat: banned - " .. tostring(ban.reason or ""))
+        return
+    end
+    local lic = licenseOf(playerId)
+    if CloxinConfig.enableDuplicateSessionCheck and lic then
+        local active = activeSessions[lic]
+        if active and active ~= playerId then
+            reject("CloxinAntiCheat: duplicate session for this license is already connected")
+            return
+        end
+    end
+    if lic then
+        activeSessions[lic] = playerId
+        if CloxinConfig.persistScores and scoresByLicense[lic] then
+            scores[playerId] = tonumber(scoresByLicense[lic]) or 0
+            print(("[CloxinAntiCheat] restored score %d for player=%s license=%s"):format(scores[playerId], tostring(playerId), lic))
+        end
+    end
+    if deferrals then
         deferrals.done()
     end
 end)
@@ -312,6 +370,17 @@ AddEventHandler("playerDropped", function(reason)
     local playerId = tonumber(source)
     if not playerId then
         return
+    end
+    if CloxinConfig.persistScores and scores[playerId] then
+        local lic = licenseOf(playerId)
+        if lic then
+            scoresByLicense[lic] = scores[playerId]
+            saveScores()
+        end
+    end
+    local activeLic = licenseOf(playerId)
+    if activeLic and activeSessions[activeLic] == playerId then
+        activeSessions[activeLic] = nil
     end
     states[playerId] = nil
     scores[playerId] = nil
@@ -827,6 +896,7 @@ CloxinConfig = appliedConfig
 if not profileApplied then
     print(("[CloxinAntiCheat] WARN unknown profile %q, using config values as-is"):format(tostring(CloxinConfig.profile)))
 end
+loadScores()
 loadBans()
 for _, name in ipairs(CloxinConfig.bannedWeapons or {}) do
     bannedWeaponSet[joaat(name)] = true

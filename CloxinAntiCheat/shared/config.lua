@@ -143,4 +143,8 @@ CloxinConfig = {
     kickThreshold = 30,
     banThreshold = 60,
     enableAutoBan = false,
+    -- Persist violation scores by license identifier across reconnects,
+    -- and reject a second simultaneous session for the same license:
+    persistScores = true,
+    enableDuplicateSessionCheck = true,
 }
