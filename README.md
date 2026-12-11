@@ -58,6 +58,7 @@ on the server and scored:
 | `give_weapon` | client-originated `giveWeaponEvent` while `blockClientGiveWeapon` is on (canceled) | 10 |
 | `aimbot_suspect` | headshot ratio/count over the window crosses configured suspicion thresholds (opt-in heuristic) | 5 |
 | `snap_suspect` | repeated extreme heading snaps between consecutive damage events (opt-in heuristic) | 5 |
+| `vehicle_godmode_suspect` | many damage events targeted at the player's vehicle while its health never drops (opt-in) | 10 |
 | `rapid_fire` | damage events over `maxDamageEventsPerSecond` in a fixed 1s window (event canceled) | 10 |
 | `impossible_distance` | claimed damage from beyond `maxDamageDistance` (attacker and victim positions read server-side at event time, event canceled) | 10 |
 | `godmode_suspect` | many damage events targeted at a player while their health+armour never drops between samples (opt-in) | 10 |
@@ -145,6 +146,10 @@ have watched its FLAG lines for a while.
   The noclip streak uses MarkTrustedTeleport-friendly sampling: have
   elevator/teleport resources call the export so legitimate movement
   does not start a streak.
+- The vehicle-godmode check is **off by default** and opt-in: it
+  resolves damage-event victims to vehicle entities server-side and
+  compares vehicle health between samples. Mission-invincible vehicles
+  from other resources can imitate it, so review thresholds first.
 - Vehicle-class speed caps are intentionally not implemented:
   `GetVehicleClass` is a client-only native, so the server only has the
   global vehicle cap plus the teleport threshold.

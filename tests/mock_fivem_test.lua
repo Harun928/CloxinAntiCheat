@@ -7,6 +7,7 @@ local mockNow = 100000
 local mockCoords = { x = 0, y = 0, z = 0 }
 local mockVictimCoords = { x = 0, y = 0, z = 0 }
 local mockHealth = 150
+local mockVehicleHealth = 500
 local mockArmour = 50
 local mockWeapon = 1
 local mockPedModel = 111
@@ -33,8 +34,8 @@ function GetEntityCoords(handle)
     local src = (handle == 999) and mockVictimCoords or mockCoords
     return { x = src.x, y = src.y, z = src.z }
 end
-function NetworkGetEntityFromNetworkId(netId) return netId == 555 and 999 or 0 end
-function GetEntityHealth(ped) return mockHealth end
+function NetworkGetEntityFromNetworkId(netId) if netId == 555 then return 999 elseif netId == 556 then return 888 end return 0 end
+function GetEntityHealth(handle) return handle == 888 and mockVehicleHealth or mockHealth end
 function GetPedArmour(ped) return mockArmour end
 function GetSelectedPedWeapon(ped) return mockWeapon end
 function GetEntityModel(ped) return mockPedModel end
@@ -261,5 +262,17 @@ for i = 1, 10 do
     handlers["weaponDamageEvent"](1, { weaponType = 999, weaponDamage = 10 })
 end
 assertEq(score(), 205, "repeated heading snaps add snap_suspect")
+
+CloxinConfig.enableVehicleGodmodeCheck = true
+mockVehicle = 888
+mockVehicleHealth = 500
+advance(2000)
+scan()
+advance(2000)
+for i = 1, 10 do
+    handlers["weaponDamageEvent"](2, { weaponType = 999, weaponDamage = 10, hitGlobalId = 556 })
+end
+scan()
+assertEq(score(), 215, "undamaged vehicle after 10 targeted hits adds vehicle_godmode_suspect")
 
 print("MOCK_FIVEM_TESTS_OK")

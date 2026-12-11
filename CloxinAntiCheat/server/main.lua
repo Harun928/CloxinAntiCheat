@@ -18,6 +18,7 @@ local snapPrev = {}
 local snapLog = {}
 local damageRateWindows = {}
 local damageTakenLog = {}
+local vehicleDamageLog = {}
 
 local function saveBans()
     local ok, err = pcall(function()
@@ -187,6 +188,8 @@ local function samplePlayer(playerId)
     local health = GetEntityHealth(ped)
     local armour = GetPedArmour(ped)
     local weapon = GetSelectedPedWeapon(ped)
+    local vehicleHandle = 0
+    local vehicleHealth = nil
     local prev = states[playerId]
 
     if health > cfg.maxHealth or health < 0 then
@@ -242,6 +245,12 @@ local function samplePlayer(playerId)
             addScore(playerId, "sudden_heal", ("health %s->%s in %dms"):format(tostring(prev.health), tostring(health), dt))
         end
         local inVehicle = (GetVehiclePedIsIn and GetVehiclePedIsIn(ped, false) or 0) ~= 0
+        if inVehicle then
+            vehicleHandle = GetVehiclePedIsIn(ped, false) or 0
+            if vehicleHandle ~= 0 then
+                vehicleHealth = GetEntityHealth(vehicleHandle)
+            end
+        end
         local vSpeed = CloxinChecks.verticalSpeed(prev.pos, prev.time, pos, now)
         verticalStreak = prev.verticalStreak or 0
         if cfg.enableNoclipCheck and not inVehicle and vSpeed > (cfg.maxVerticalSpeed or 20) then
@@ -261,7 +270,18 @@ local function samplePlayer(playerId)
         end
     end
 
-    states[playerId] = { pos = pos, time = now, health = health, armour = armour, decayAt = decayAt, verticalStreak = verticalStreak }
+    if cfg.enableVehicleGodmodeCheck and prev and prev.vehicle and prev.vehicle ~= 0 and vehicleHandle == prev.vehicle and vehicleHealth ~= nil and prev.vehicleHealth ~= nil then
+        local taken = 0
+        for _, ts in ipairs(vehicleDamageLog[vehicleHandle] or {}) do
+            if ts > prev.time and ts <= now then
+                taken = taken + 1
+            end
+        end
+        if taken >= (cfg.vehicleGodmodeMinDamageEvents or 10) and vehicleHealth >= prev.vehicleHealth - (cfg.vehicleGodmodeHealthTolerance or 5) then
+            addScore(playerId, "vehicle_godmode_suspect", ("damageEvents=%d vehicleHealth %s->%s"):format(taken, tostring(prev.vehicleHealth), tostring(vehicleHealth)))
+        end
+    end
+    states[playerId] = { pos = pos, time = now, health = health, armour = armour, decayAt = decayAt, verticalStreak = verticalStreak, vehicle = vehicleHandle, vehicleHealth = vehicleHealth }
 end
 
 AddEventHandler("playerConnecting", function(playerName, setKickReason, deferrals)
@@ -479,6 +499,32 @@ local function damageDistanceImpossible(sender, data)
     return CloxinChecks.isImpossibleDistance(GetEntityCoords(attackerPed), GetEntityCoords(victim), CloxinConfig.maxDamageDistance or 1000)
 end
 
+local function recordVehicleDamage(data)
+    if type(NetworkGetEntityFromNetworkId) ~= "function" then
+        return
+    end
+    local netId = tonumber(data.hitGlobalId)
+    if not netId or netId == 0 then
+        return
+    end
+    local handle = NetworkGetEntityFromNetworkId(netId)
+    if not handle or handle == 0 then
+        return
+    end
+    if type(GetEntityType) == "function" and GetEntityType(handle) ~= 2 then
+        return
+    end
+    local now = GetGameTimer()
+    local kept = {}
+    for _, ts in ipairs(vehicleDamageLog[handle] or {}) do
+        if now - ts < 60000 then
+            kept[#kept + 1] = ts
+        end
+    end
+    kept[#kept + 1] = now
+    vehicleDamageLog[handle] = kept
+end
+
 local function victimPlayerId(data)
     if type(NetworkGetEntityFromNetworkId) ~= "function" or type(NetworkGetEntityOwner) ~= "function" then
         return nil
@@ -536,6 +582,7 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
         end
     end
     if not reason then
+        recordVehicleDamage(data)
         local victimId = victimPlayerId(data)
         if victimId then
             local log = damageTakenLog[victimId] or {}

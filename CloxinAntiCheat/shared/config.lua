@@ -59,6 +59,11 @@ CloxinConfig = {
     enableGodmodeCheck = false,
     godmodeMinDamageEvents = 10,
     godmodeHealthTolerance = 5,
+    -- Vehicle godmode suspicion: many damage events targeted at the
+    -- player's vehicle while its health never drops between samples. Opt-in.
+    enableVehicleGodmodeCheck = false,
+    vehicleGodmodeMinDamageEvents = 10,
+    vehicleGodmodeHealthTolerance = 5,
     maxDamageDistance = 1000,
     aimbotWindowMs = 60000,
     aimbotMinHeadshots = 20,
@@ -120,6 +125,7 @@ CloxinConfig = {
         noclip_suspect = 10,
         invincible_flag = 15,
         snap_suspect = 5,
+        vehicle_godmode_suspect = 10,
     },
     kickThreshold = 30,
     banThreshold = 60,
