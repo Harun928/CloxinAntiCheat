@@ -59,6 +59,7 @@ on the server and scored:
 | `aimbot_suspect` | headshot ratio/count over the window crosses configured suspicion thresholds (opt-in heuristic) | 5 |
 | `rapid_fire` | damage events over `maxDamageEventsPerSecond` in a fixed 1s window (event canceled) | 10 |
 | `impossible_distance` | claimed damage from beyond `maxDamageDistance` (attacker and victim positions read server-side at event time, event canceled) | 10 |
+| `godmode_suspect` | many damage events targeted at a player while their health+armour never drops between samples (opt-in) | 10 |
 
 Scoring, not instant punishment: the same violation type scores at most
 once per `violationCooldownMs`, scores accumulate, and at `kickThreshold`
@@ -130,6 +131,12 @@ have watched its FLAG lines for a while.
   needs many headshot kills inside one window at a high ratio before it
   scores, and skilled players can cross loose thresholds. Treat it as a
   review flag (console/Discord), never as proof on its own.
+- Godmode suspicion is **off by default** and opt-in: it counts
+  damage events whose victim resolves (server-side, via network id and
+  owner) to a player ped, then checks at the next sample whether that
+  player's health+armour actually dropped. Spawn protection, healing and
+  other resources canceling damage can imitate it, so review before
+  trusting thresholds.
 - Vehicle-class speed caps are intentionally not implemented:
   `GetVehicleClass` is a client-only native, so the server only has the
   global vehicle cap plus the teleport threshold.

@@ -47,6 +47,11 @@ CloxinConfig = {
     -- Damage claimed from farther than this (attacker ped to victim
     -- entity, both read server-side at event time) is impossible.
     enableDamageDistanceCheck = true,
+    -- Godmode suspicion: many damage events targeted at a player while
+    -- their combined health+armour never drops between samples. Opt-in.
+    enableGodmodeCheck = false,
+    godmodeMinDamageEvents = 10,
+    godmodeHealthTolerance = 5,
     maxDamageDistance = 1000,
     aimbotWindowMs = 60000,
     aimbotMinHeadshots = 20,
@@ -96,6 +101,7 @@ CloxinConfig = {
         aimbot_suspect = 5,
         rapid_fire = 10,
         impossible_distance = 10,
+        godmode_suspect = 10,
     },
     kickThreshold = 30,
     banThreshold = 60,

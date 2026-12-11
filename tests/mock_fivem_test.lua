@@ -36,6 +36,8 @@ function GetEntityHealth(ped) return mockHealth end
 function GetPedArmour(ped) return mockArmour end
 function GetSelectedPedWeapon(ped) return mockWeapon end
 function GetEntityModel(ped) return mockPedModel end
+function GetEntityType(handle) return handle == 999 and 1 or 2 end
+function NetworkGetEntityOwner(handle) return handle == 999 and 1 or 0 end
 function GetVehiclePedIsIn(ped, last) return mockVehicle end
 function GetResourceState(name) return "started" end
 function IsPlayerAceAllowed(src, ace) return true end
@@ -223,5 +225,14 @@ mockVictimCoords.x = mockCoords.x + 1500
 advance(2000)
 handlers["weaponDamageEvent"](1, { weaponType = 999, weaponDamage = 10, hitGlobalId = 555 })
 assertEq(score(), 160, "impossible damage distance adds 10")
+
+CloxinConfig.enableGodmodeCheck = true
+mockVictimCoords.x = mockCoords.x
+for i = 1, 10 do
+    handlers["weaponDamageEvent"](2, { weaponType = 999, weaponDamage = 10, hitGlobalId = 555 })
+end
+advance(2000)
+scan()
+assertEq(score(), 170, "undamaged after 10 targeted damage events adds godmode_suspect")
 
 print("MOCK_FIVEM_TESTS_OK")

@@ -15,6 +15,7 @@ local lastReportAt = {}
 local lastScreenshotAt = {}
 local aimbotLog = {}
 local damageRateWindows = {}
+local damageTakenLog = {}
 
 local function saveBans()
     local ok, err = pcall(function()
@@ -216,6 +217,20 @@ local function samplePlayer(playerId)
                 decayAt = decayAt + (whole / decayRate) * 60000
             end
         end
+        local healthInBoundsNow = health >= 0 and health <= cfg.maxHealth
+        if cfg.enableGodmodeCheck and healthInBoundsNow then
+            local taken = 0
+            for _, ts in ipairs(damageTakenLog[playerId] or {}) do
+                if ts > prev.time and ts <= now then
+                    taken = taken + 1
+                end
+            end
+            local prevTotal = (prev.health or 0) + (prev.armour or 0)
+            local nowTotal = health + armour
+            if taken >= (cfg.godmodeMinDamageEvents or 10) and nowTotal >= prevTotal - (cfg.godmodeHealthTolerance or 5) then
+                addScore(playerId, "godmode_suspect", ("damageEvents=%d healthArmour %d->%d"):format(taken, prevTotal, nowTotal))
+            end
+        end
         local healthInBounds = health >= 0 and health <= cfg.maxHealth
         if healthInBounds and CloxinChecks.isSuddenHeal(prev.health, health, dt, cfg.maxHealPerSecond, cfg.healTolerance) then
             addScore(playerId, "sudden_heal", ("health %s->%s in %dms"):format(tostring(prev.health), tostring(health), dt))
@@ -230,7 +245,7 @@ local function samplePlayer(playerId)
         end
     end
 
-    states[playerId] = { pos = pos, time = now, health = health, decayAt = decayAt }
+    states[playerId] = { pos = pos, time = now, health = health, armour = armour, decayAt = decayAt }
 end
 
 AddEventHandler("playerConnecting", function(playerName, setKickReason, deferrals)
@@ -266,6 +281,7 @@ AddEventHandler("playerDropped", function(reason)
     lastScreenshotAt[playerId] = nil
     aimbotLog[playerId] = nil
     damageRateWindows[playerId] = nil
+    damageTakenLog[playerId] = nil
     for key in pairs(lastViolationAt) do
         if string.find(key, "^" .. tostring(playerId) .. ":", 1, false) then
             lastViolationAt[key] = nil
@@ -412,6 +428,28 @@ local function damageDistanceImpossible(sender, data)
     return CloxinChecks.isImpossibleDistance(GetEntityCoords(attackerPed), GetEntityCoords(victim), CloxinConfig.maxDamageDistance or 1000)
 end
 
+local function victimPlayerId(data)
+    if type(NetworkGetEntityFromNetworkId) ~= "function" or type(NetworkGetEntityOwner) ~= "function" then
+        return nil
+    end
+    local netId = tonumber(data.hitGlobalId)
+    if not netId or netId == 0 then
+        return nil
+    end
+    local handle = NetworkGetEntityFromNetworkId(netId)
+    if not handle or handle == 0 then
+        return nil
+    end
+    if type(GetEntityType) == "function" and GetEntityType(handle) ~= 1 then
+        return nil
+    end
+    local owner = tonumber(NetworkGetEntityOwner(handle))
+    if not owner or owner == 0 then
+        return nil
+    end
+    return owner
+end
+
 -- weaponDamageEvent: OneSync parsed event, handler(sender, data), cancelable.
 -- data.weaponType is the weapon hash, data.weaponDamage the claimed damage.
 AddEventHandler("weaponDamageEvent", function(sender, data)
@@ -444,6 +482,14 @@ AddEventHandler("weaponDamageEvent", function(sender, data)
         local over, cap = CloxinChecks.weaponDamageExceeded(data.weaponType, dmg, CloxinConfig.maxWeaponDamage or 0, perWeaponDamageCaps)
         if over then
             reason = ("weaponDamage %.1f over limit %.1f"):format(dmg, cap)
+        end
+    end
+    if not reason then
+        local victimId = victimPlayerId(data)
+        if victimId then
+            local log = damageTakenLog[victimId] or {}
+            log[#log + 1] = GetGameTimer()
+            damageTakenLog[victimId] = log
         end
     end
     if not reason and CloxinConfig.enableAimbotHeuristic then
