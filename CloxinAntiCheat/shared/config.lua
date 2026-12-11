@@ -17,6 +17,11 @@ CloxinConfig = {
     -- Sustained upward vertical speed on foot (noclip/fly style movement):
     enableNoclipCheck = true,
     maxVerticalSpeed = 20,
+    -- Large vertical drops with no health/armour loss between samples:
+    enableFallCheck = true,
+    fallDropThresholdM = 40,
+    fallHealthTolerance = 5,
+    maxRecentViolations = 100,
     noclipMinConsecutiveSamples = 3,
     -- Server-side player-invincible flag (GetPlayerInvincible). Opt-in:
     -- spawn protection and admin states legitimately set this.
@@ -126,6 +131,7 @@ CloxinConfig = {
         entity_spam = 10,
         explosion_abuse = 10,
         explosion_spam = 10,
+        fall_bypass = 10,
         blocked_entity = 10,
         unowned_weapon = 15,
         dead_attacker = 10,

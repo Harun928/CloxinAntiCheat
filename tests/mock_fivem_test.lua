@@ -331,4 +331,17 @@ scan()
 assertEq(score(), 15, "checker-reported unowned weapon adds 15 to the fresh session")
 mockWeapon = 1
 
+CloxinConfig.maxOnFootSpeed = 100
+mockVehicle = 0
+mockCoords.z = mockCoords.z - 100
+advance(2000)
+scan()
+assertEq(score(), 25, "large drop without health loss adds fall_bypass")
+
+local recent = exportFns.GetRecentViolations(1)
+assertTrue(#recent == 1 and recent[1].type == "fall_bypass", "recent violations export returns the fall flag")
+commands["cloxinreport"](0, { "5" })
+commands["cloxinexportlogs"](0, {})
+assertTrue(savedFiles["violations.json"] ~= nil, "exportlogs writes violations.json")
+
 print("MOCK_FIVEM_TESTS_OK")

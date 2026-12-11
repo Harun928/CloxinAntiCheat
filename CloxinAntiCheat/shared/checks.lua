@@ -141,3 +141,8 @@ function CloxinChecks.validateConfig(cfg)
     end
     return warnings
 end
+
+
+function CloxinChecks.verticalDrop(prevPos, pos)
+    return (prevPos.z or 0) - (pos.z or 0)
+end

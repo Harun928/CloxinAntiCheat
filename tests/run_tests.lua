@@ -72,4 +72,6 @@ assertTrue(#badWarnings >= 4, "invalid config produces warnings")
 local goodWarnings = CloxinChecks.validateConfig({ sampleIntervalMs = 2000, kickThreshold = 30, banThreshold = 60, maxDamageDistance = 1000, scoreDecayPerMinute = 1 })
 assertEq(#goodWarnings, 0, "valid config produces no warnings")
 
+assertEq(CloxinChecks.verticalDrop({ x = 0, y = 0, z = 300 }, { x = 0, y = 0, z = 200 }), 100.0, "vertical drop amount")
+
 print("ALL_LUA_TESTS_OK")

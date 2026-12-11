@@ -3,6 +3,7 @@
 -- heuristic acting alone unless the configured thresholds say so.
 
 local scores = {}
+local recentViolations = {}
 local states = {}
 local lastViolationAt = {}
 local bans = {}
@@ -201,6 +202,13 @@ local function addScore(playerId, violationType, details)
     scores[playerId] = (scores[playerId] or 0) + points
     print(("[CloxinAntiCheat] FLAG player=%s (%s) type=%s +%d score=%d %s"):format(
         tostring(playerId), tostring(GetPlayerName(playerId)), violationType, points, scores[playerId], tostring(details or "")))
+    recentViolations[#recentViolations + 1] = {
+        ts = now, playerId = playerId, name = GetPlayerName(playerId),
+        type = violationType, points = points, score = scores[playerId], details = details,
+    }
+    while #recentViolations > (cfg.maxRecentViolations or 100) do
+        table.remove(recentViolations, 1)
+    end
     sendWebhook(playerId, violationType, points, details, scores[playerId])
     if scores[playerId] >= cfg.kickThreshold then
         requestEvidenceScreenshot(playerId, violationType, scores[playerId])
@@ -311,6 +319,13 @@ local function samplePlayer(playerId)
             end
         else
             verticalStreak = 0
+        end
+        if cfg.enableFallCheck and not inVehicle then
+            local drop = CloxinChecks.verticalDrop(prev.pos, pos)
+            local prevTotal = (prev.health or 0) + (prev.armour or 0)
+            if drop > (cfg.fallDropThresholdM or 40) and (health + armour) >= prevTotal - (cfg.fallHealthTolerance or 5) then
+                addScore(playerId, "fall_bypass", ("drop=%.0fm healthArmour %d->%d"):format(drop, prevTotal, health + armour))
+            end
         end
         local maxSpeed = inVehicle and cfg.maxVehicleSpeed or cfg.maxOnFootSpeed
         local isTele, speed = CloxinChecks.isTeleport(prev.pos, prev.time, pos, now, cfg.teleportSpeed)
@@ -860,8 +875,54 @@ RegisterCommand("cloxinscan", function(src, args)
     print("[CloxinAntiCheat] manual scan complete")
 end, false)
 
+RegisterCommand("cloxinreport", function(src, args)
+    if not isAdmin(src) then
+        print("[CloxinAntiCheat] DENIED cloxinreport (ace cloxinanticheat.admin required)")
+        return
+    end
+    local limit = tonumber(args[1]) or 10
+    if limit < 1 then limit = 1 end
+    if limit > #recentViolations then limit = #recentViolations end
+    if #recentViolations == 0 then
+        print("[CloxinAntiCheat] no violations recorded")
+        return
+    end
+    print(("[CloxinAntiCheat] last %d violation(s):"):format(limit))
+    for i = #recentViolations - limit + 1, #recentViolations do
+        local r = recentViolations[i]
+        print(("  #%d player=%s (%s) type=%s +%d score=%d %s"):format(i, tostring(r.playerId), tostring(r.name), r.type, r.points, r.score, tostring(r.details or "")))
+    end
+end, false)
+
+RegisterCommand("cloxinexportlogs", function(src, args)
+    if not isAdmin(src) then
+        print("[CloxinAntiCheat] DENIED cloxinexportlogs (ace cloxinanticheat.admin required)")
+        return
+    end
+    local ok = pcall(function()
+        SaveResourceFile(GetCurrentResourceName(), "violations.json", json.encode(recentViolations), -1)
+    end)
+    if ok then
+        print(("[CloxinAntiCheat] exported %d violation(s) to violations.json"):format(#recentViolations))
+    else
+        print("[CloxinAntiCheat] WARN exportlogs save failed")
+    end
+end, false)
+
 exports("GetViolationScore", function(playerId)
     return scores[tonumber(playerId)] or 0
+end)
+
+exports("GetRecentViolations", function(limit)
+    local n = #recentViolations
+    local wanted = tonumber(limit) or 10
+    if wanted < 1 then wanted = 1 end
+    if wanted > n then wanted = n end
+    local out = {}
+    for i = n - wanted + 1, n do
+        out[#out + 1] = recentViolations[i]
+    end
+    return out
 end)
 
 -- Other server resources can call this after a legitimate teleport

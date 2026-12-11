@@ -54,6 +54,7 @@ on the server and scored:
 | `blocked_entity` | creation of a model listed in `blockedEntityModels` (creation canceled) | 10 |
 | `explosion_abuse` | blocked explosion type or damageScale over the limit (event canceled) | 10 |
 | `explosion_spam` | explosion events over `maxExplosionsPerSecond` in a fixed 1s window (event canceled) | 10 |
+| `fall_bypass` | large vertical drop between samples with no health/armour loss | 10 |
 | `blacklisted_ped` | ped model in `blacklistedPedModels` | 10 |
 | `banned_weapon` (damage) | damage dealt with a banned weapon (`weaponDamageEvent` canceled) | 15 |
 | `damage_anomaly` | `weaponDamage` over the global or per-weapon cap (`maxWeaponDamageByWeapon`) when the client sends `overrideDefaultDamage` (event canceled) | 10 |
@@ -80,6 +81,8 @@ and are enforced at `playerConnecting` by identifier (license etc.).
 |---|---|
 | `cloxinstatus` | tracked players, scored players, ban count |
 | `cloxinscan` | run one sampling pass over all players now |
+| `cloxinreport [limit]` | print the most recent scored violations (default 10) |
+| `cloxinexportlogs` | write recent violations to `violations.json` in the resource folder |
 | `cloxinban <playerId> [reason...]` | ban + drop, persisted |
 | `cloxinunban <identifier>` | remove bans containing that identifier |
 
@@ -87,6 +90,7 @@ and are enforced at `playerConnecting` by identifier (license etc.).
 
 ```lua
 local score = exports.CloxinAntiCheat:GetViolationScore(playerId)
+local recent = exports.CloxinAntiCheat:GetRecentViolations(5)
 
 -- after your own legitimate teleport of a player:
 exports.CloxinAntiCheat:MarkTrustedTeleport(playerId)
